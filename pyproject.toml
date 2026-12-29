@@ -3,14 +3,14 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "fl-studio-mcp"
+name = "fl-mcp"
 version = "1.0.0"
 description = "MCP server that makes music and sound effects in FL Studio on Windows"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
 authors = [
-    { name = "Karlo" }
+    { name = "imes" }
 ]
 keywords = ["mcp", "fl-studio", "midi", "daw", "music-production", "sound-design"]
 classifiers = [
@@ -28,11 +28,15 @@ dependencies = [
     "python-rtmidi>=1.5.0",
 ]
 
+[project.urls]
+Repository = "https://github.com/ItMe12s/fl-mcp"
+Issues = "https://github.com/ItMe12s/fl-mcp/issues"
+
 [project.scripts]
-fl-studio-mcp = "fl_studio_mcp.server:main"
+fl-mcp = "fl_mcp.server:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/fl_studio_mcp"]
+packages = ["src/fl_mcp"]
 
 [dependency-groups]
 dev = [

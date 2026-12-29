@@ -2,8 +2,8 @@
 
 import struct
 
-from fl_studio_mcp.flp import FlpProject, channels
-from fl_studio_mcp.flp import events as ev
+from fl_mcp.flp import FlpProject, channels
+from fl_mcp.flp import events as ev
 
 PPQ = 96
 

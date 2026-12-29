@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from fastmcp import Client
 
-from fl_studio_mcp import core, server
+from fl_mcp import core, server
 
 TOOLS_DIR = Path(server.__file__).parent / "tools"
 TOOLS = {tool.name: tool for tool in asyncio.run(server.mcp.list_tools())}
@@ -21,8 +21,8 @@ LIMIT = 2500
 def declared() -> list[tuple[str, ast.FunctionDef]]:
     """Every function marked @tool in the tools folder, with its module."""
     return [
-        (path.stem, node)
-        for path in TOOLS_DIR.glob("*.py")
+        (".".join(path.relative_to(TOOLS_DIR).with_suffix("").parts), node)
+        for path in TOOLS_DIR.rglob("*.py")
         for node in ast.parse(path.read_text(encoding="utf-8")).body
         if isinstance(node, ast.FunctionDef)
         and any(getattr(mark, "id", "") == "tool" for mark in node.decorator_list)
@@ -38,7 +38,7 @@ def test_every_tool_registers_once():
 def test_no_public_fl_function_misses_the_decorator():
     plain = [
         node.name
-        for path in TOOLS_DIR.glob("*.py")
+        for path in TOOLS_DIR.rglob("*.py")
         for node in ast.parse(path.read_text(encoding="utf-8")).body
         if isinstance(node, ast.FunctionDef) and node.name.startswith("fl_")
         and node.name not in TOOLS
@@ -58,7 +58,7 @@ def test_tool_text(name):
 
 @pytest.mark.parametrize(("module", "node"), declared(), ids=lambda x: getattr(x, "name", ""))
 def test_every_documented_parameter_exists(module, node):
-    function = getattr(__import__(f"fl_studio_mcp.tools.{module}", fromlist=[module]), node.name)
+    function = getattr(__import__(f"fl_mcp.tools.{module}", fromlist=[module]), node.name)
     text = inspect.getdoc(function)
     section = text.partition("\nArgs:\n")[2]
     documented = re.findall(r"(?m)^    (\w+):", section)

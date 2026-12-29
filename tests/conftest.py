@@ -20,7 +20,7 @@ def bridge(monkeypatch):
     import device_FLStudioMCP  # noqa: F401 - registers every handler
     from flmcp import registry
 
-    from fl_studio_mcp import link
+    from fl_mcp.live import link
 
     sent = []
 

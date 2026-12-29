@@ -1,0 +1,173 @@
+"""Finding sounds, and adding, cloning and replacing channels."""
+
+import re
+import tempfile
+import time
+from pathlib import Path
+from typing import Literal
+
+from fl_mcp.core import tool
+from fl_mcp.flp import FlpProject, channels
+from fl_mcp.live import app, library
+from fl_mcp.live.link import command, wait_for
+from fl_mcp.live.project import edit_open_project
+
+LOAD_TIMEOUT = 30.0
+
+
+@tool
+def fl_find(
+    kind: Literal["instrument", "effect", "preset", "effect_preset", "sample"],
+    query: str = "",
+    folder: str | None = None,
+    limit: int = 25,
+) -> dict:
+    """Search what is installed: instruments, effects, their presets, audio samples.
+
+    Args:
+        kind: What to look for.
+        query: Words that must all be in the name or its folder.
+        folder: For samples: search below this folder instead of FL's packs and the folders in
+            FL's browser.
+        limit: Most results to return.
+    """
+    if kind == "preset":
+        found = library.find_presets(query)
+    elif kind == "effect_preset":
+        found = library.find_effect_presets(query)
+    elif kind == "sample":
+        found = library.find_samples(query, folder)
+    else:
+        found = library.find_plugins(query, kind)
+    return {"found": len(found), "items": [
+        {"name": item.name, "folder": item.folder, "path": str(item.path)}
+        for item in found[:limit]
+    ]}
+
+
+def _add(preset: Path) -> int:
+    """Hand a preset to FL, wait for the new channel to settle and return its index."""
+    before = command("channels.names")
+    app.hand_over(preset)
+    deadline = time.monotonic() + LOAD_TIMEOUT
+    last = None
+    while time.monotonic() < deadline:
+        time.sleep(0.3)
+        if dialog := app.open_dialog():
+            raise RuntimeError(f"FL Studio opened a dialog: {dialog}. See fl_answer_dialog")
+        try:
+            names = command("channels.names")
+        except RuntimeError:  # FL does not answer while it loads
+            continue
+        # A channel appears before its plugin is loaded, and a rename is lost then
+        if len(names) > len(before) and names == last:
+            pairs = enumerate(zip(before, names, strict=False))
+            return next((i for i, (a, b) in pairs if a != b), len(before))
+        last = names
+    raise RuntimeError(f"No new channel appeared within {LOAD_TIMEOUT:g} s")
+
+
+def _sample(path: str) -> Path:
+    file = Path(path).resolve()
+    if file.suffix.lower() not in library.AUDIO_TYPES or not file.is_file():
+        raise ValueError(f"Not an existing {'/'.join(library.AUDIO_TYPES)} file: {file}")
+    return file
+
+
+def _add_sample(sample: Path, name: str) -> int:
+    with tempfile.TemporaryDirectory(prefix="fl-sample-", ignore_cleanup_errors=True) as temp:
+        preset = Path(temp) / (re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name) + ".fst")
+        preset.write_bytes(channels.sampler_preset(str(sample), name))
+        return _add(preset)
+
+
+def _describe(channel: int) -> dict:
+    return command("channels.list", channel=channel)
+
+
+@tool
+def fl_add_channel(
+    instrument: str | None = None,
+    sample: str | None = None,
+    clone: int | None = None,
+    name: str | None = None,
+    mixer_track: int | None = None,
+    volume: float | None = None,
+    layer: list[int] | None = None,
+) -> dict:
+    """Add a channel: an instrument, a sample, a copy of another channel, or a layer.
+
+    Cloning copies every setting but no notes. Cloning or layering reloads the project.
+
+    Args:
+        instrument: Instrument name, preset name or .fst path, see fl_find.
+        sample: Audio file for a new sampler channel (.wav, .mp3, .ogg, .flac).
+        clone: Channel to copy.
+        name: Name of the new channel.
+        mixer_track: Mixer track to route it to.
+        volume: 0.0 to 1.0.
+        layer: Channels a new layer channel plays together.
+    """
+    if sum(source is not None for source in (instrument, sample, clone, layer)) != 1:
+        raise ValueError("Give exactly one of instrument, sample, clone or layer")
+    if volume is not None and not 0 <= volume <= 1:
+        raise ValueError("volume must be from 0 to 1")
+    if clone is not None:
+        index = edit_open_project(lambda p: channels.clone(p, clone, name))
+    elif layer is not None:
+        index = edit_open_project(lambda p: channels.add_layer(p, layer, name))
+    elif sample is not None:
+        file = _sample(sample)
+        index = _add_sample(file, name or file.stem)
+    else:
+        index = _add(library.resolve_instrument(instrument))
+    changes = {"name": name if instrument or sample else None, "mixer_track": mixer_track,
+               "volume": volume}
+    if any(value is not None for value in changes.values()):
+        command("channels.set", channel=index, **changes)
+    made = wait_for(
+        lambda: _describe(index),
+        lambda c: (not name or c["name"] == name)
+        and (mixer_track is None or c["mixer_track"] == mixer_track),
+    )
+    return made if layer is None else {**made, "layer": list(dict.fromkeys(layer))}
+
+
+@tool
+def fl_replace_sound(
+    channel: int,
+    instrument: str | None = None,
+    sample: str | None = None,
+    layer: list[int] | None = None,
+) -> dict:
+    """Give a channel another sound. Notes, name, color, volume, pan and mixer track stay. Reloads
+    the project.
+
+    Args:
+        channel: Channel index.
+        instrument: Instrument name, preset name or .fst path, see fl_find.
+        sample: Audio file, for a sampler or audio clip channel; its settings stay too.
+        layer: For a layer channel: the channels it plays from now on.
+    """
+    if sum(source is not None for source in (instrument, sample, layer)) != 1:
+        raise ValueError("Give one of instrument, sample or layer")
+    if layer is not None:
+        edit_open_project(lambda p: channels.set_layer(p, channel, layer))
+        return {**_describe(channel), "layer": list(dict.fromkeys(layer))}
+    if sample is not None:
+        path = str(_sample(sample))
+        edit_open_project(lambda p: channels.set_sample(p, channel, path))
+        return _describe(channel)
+    preset = library.resolve_instrument(instrument)
+    # Refuse before anything is loaded
+    if _describe(channel)["type"] in ("audio", "automation"):
+        raise ValueError(f"Channel {channel} is a clip and plays no notes")
+    source = _add(preset)
+    if source <= channel:  # FL put the new one in front
+        channel += 1
+
+    def change(project: FlpProject) -> None:
+        channels.take_sound(project, channel, source)
+
+    edit_open_project(change)
+    return _describe(channel - (source < channel))  # the added channel is gone again
