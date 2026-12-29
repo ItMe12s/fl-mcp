@@ -325,7 +325,10 @@ def _without(clips: list[bytearray], gone: list[bytearray]) -> list[bytearray]:
 
 def edit(project: FlpProject, edits: list[dict], arrangement: int | None = None) -> list[str]:
     """Move, resize, trim or mute clips. Returns their names now."""
-    arrangement, clips, picked = _pick(project, arrangement, [e["clip"] for e in edits])
+    names = [change["clip"] for change in edits]
+    if len(set(names)) < len(names):
+        raise FlpError(f"Give each clip once: {names}")
+    arrangement, clips, picked = _pick(project, arrangement, names)
     known = project.channels()
     beats = cache(partial(notes.pattern_beats, project))
     for change, clip in zip(edits, picked, strict=True):

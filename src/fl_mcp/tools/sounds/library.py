@@ -77,8 +77,10 @@ def _add(preset: Path) -> int:
             continue
         # A channel appears before its plugin is loaded, and a rename is lost then
         if len(names) > len(before) and names == last:
-            pairs = enumerate(zip(before, names, strict=False))
-            return next((i for i, (a, b) in pairs if a != b), len(before))
+            # Next to one of the same name any could be the new one: FL selects that
+            fits = [i for i in range(len(names)) if names[:i] + names[i + 1:] == before]
+            chosen = [i for i in fits if len(fits) > 1 and _describe(i)["selected"]]
+            return (chosen or fits or [len(before)])[-1]
         last = names
     raise RuntimeError(f"No new channel appeared within {LOAD_TIMEOUT:g} s")
 

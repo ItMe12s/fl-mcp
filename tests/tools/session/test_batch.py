@@ -1,6 +1,7 @@
 """Running several tools in one call."""
 
 import contextlib
+from types import SimpleNamespace
 
 import pytest
 
@@ -17,7 +18,9 @@ def tools(monkeypatch):
         return {"result": number * times}
 
     monkeypatch.setitem(core.functions, "fl_double", fl_double)
-    monkeypatch.setattr(project, "one_reload", contextlib.nullcontext)
+    edits = SimpleNamespace(project=None)
+    monkeypatch.setattr(project, "one_reload", lambda: contextlib.nullcontext(edits))
+    return edits
 
 
 def double(**arguments) -> dict:
@@ -52,3 +55,20 @@ def test_unknown_tools_and_empty_batches_are_refused():
         fl_batch([{"tool": "fl_nothing"}])
     with pytest.raises(ValueError, match="1 to 50"):
         fl_batch([])
+
+
+def test_edits_fl_did_not_load_are_named(tools, monkeypatch):
+    @contextlib.contextmanager
+    def lost():
+        yield tools
+        raise RuntimeError("is restored")
+
+    def fl_edit(waits: bool) -> dict:
+        tools.project = "edited" if waits else None
+        return {}
+
+    monkeypatch.setattr(project, "one_reload", lost)
+    monkeypatch.setitem(core.functions, "fl_edit", fl_edit)
+    out = fl_batch([{"tool": "fl_edit", "arguments": {"waits": w}} for w in (True, False, True)])
+    assert out == {"results": [{}, {}, {}],
+                   "failed": {"lost_calls": [2], "error": "is restored"}}

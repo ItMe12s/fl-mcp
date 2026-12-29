@@ -112,7 +112,7 @@ def _reopen(source: Path) -> str | None:
             time.sleep(0.5)
             try:
                 command("session.state", timeout=1)
-                if (project.title_name() or "").lower() == source.name.lower():
+                if project.is_called(source, project.title_name() or ""):
                     return None
             except RuntimeError:
                 continue

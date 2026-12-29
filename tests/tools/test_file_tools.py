@@ -372,3 +372,16 @@ def test_a_load_that_adds_no_channel_fails(monkeypatch):
     monkeypatch.setattr(library.time, "sleep", lambda s: None)
     with pytest.raises(RuntimeError, match="No new channel"):
         library._add("lead.fst")
+
+
+def test_next_to_a_channel_of_the_same_name_the_selected_one_is_new(monkeypatch):
+    names = iter([["Kick", "Bass"]] + [["Kick", "Kick", "Bass"]] * 9)
+
+    def command(action, channel=None):
+        return next(names) if action == "channels.names" else {"selected": channel == 0}
+
+    monkeypatch.setattr(library, "command", command)
+    monkeypatch.setattr(library.app, "hand_over", lambda preset: None)
+    monkeypatch.setattr(library.app, "open_dialog", lambda: None)
+    monkeypatch.setattr(library.time, "sleep", lambda s: None)
+    assert library._add(None) == 0

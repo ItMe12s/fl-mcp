@@ -101,3 +101,9 @@ def test_a_long_playlist_comes_in_parts_that_skip_nothing(monkeypatch):
         seen |= set(part["clips"][0]["clips"])
         at = part.get("continue_from_beat")
     assert len(seen) == 12
+
+
+def test_a_clip_is_edited_once_per_call(song):
+    clips.fl_add_clips([{"pattern": 1, "track": 1, "start_beat": 0}])
+    with pytest.raises(ValueError, match="each clip once"):
+        clips.fl_edit_clips([{"clip": "1@0", "mute": True}, {"clip": "1@0", "track": 2}])

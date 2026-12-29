@@ -26,6 +26,7 @@ class FakeFL:
         self.title = f"{path.name} - FL Studio 2026"
         self.processes = {10: ""}
         self.unsaved = False
+        self.undo = "1/1"
         self.recording = False
         self.playing = 0  # how many more looks find the song playing
         self.dialog = None
@@ -42,7 +43,9 @@ class FakeFL:
         if action == "session.state":
             self.playing -= 1
             return {"unsaved_changes": self.unsaved, "recording": self.recording,
-                    "playing": self.playing >= 0}
+                    "playing": self.playing >= 0, "undo": self.undo}
+        if action == "channels.names":
+            return ["Kick"]
         if action == "session.save":
             if self.dialog_on_save:
                 self.dialog = self.dialog_on_save
@@ -90,11 +93,12 @@ def fl(monkeypatch, tmp_path):
     monkeypatch.setattr(app, "main_window", lambda found=None: Window(
         1, 10, app.MAIN_CLASS, fake.title, True))
     monkeypatch.setattr(project, "_remembered", None)
+    monkeypatch.setattr(project, "_confirmed", None)
     monkeypatch.setattr(project, "_memory_file", lambda: tmp_path / "mcp_project.txt")
     monkeypatch.setattr(project, "recent_projects", lambda: [path])
     monkeypatch.setattr(project, "settings_dir", lambda: tmp_path / "FL Studio" / "Settings")
     for name, value in (("POLL", 0.002), ("LOAD_POLL", 0.002), ("SETTLE", 0.004),
-                        ("SAVE_TIMEOUT", 0.25), ("LOAD_TIMEOUT", 0.25),
+                        ("CHANGED_GRACE", 0.05), ("SAVE_TIMEOUT", 0.25), ("LOAD_TIMEOUT", 0.25),
                         ("DIALOG_GRACE", 0.01)):
         monkeypatch.setattr(project, name, value)
     monkeypatch.setattr(app, "PLAY_WAIT", 0.05)
@@ -798,17 +802,41 @@ def test_loading_waits_until_fl_takes_its_changed_mark_back(fl, monkeypatch):
     assert seen == [False, True, True, False]
 
 
+def titled(path, title="Never Out"):
+    flp = FlpProject(build())
+    flp.events.insert(1, (ev.TITLE, flp.encode(title)))
+    flp.save(path)
+
+
 def test_a_title_in_the_project_info_stands_for_the_file(fl):
-    flp = FlpProject.load(fl.path)
-    flp.events.insert(1, (194, flp.encode("Never Out")))
-    flp.save(fl.path)
+    titled(fl.path)
     fl.title = "Never Out - FL Studio 2026"
-    assert project.title_name() == "song.flp"
+    assert project.candidates(project.title_name()) == [fl.path]
     fl.title = "Another - FL Studio 2026"
-    with pytest.raises(RuntimeError, match="which file 'Another' is"):
-        project.title_name()
+    with pytest.raises(RuntimeError, match="where Another is saved"):
+        project.candidates(project.title_name())
     fl.title = "FL Studio 2026"
     assert project.title_name() is None
+
+
+def test_a_new_version_with_the_same_title_is_not_taken_for_the_old_one(fl, monkeypatch):
+    newer = fl.path.with_name("song_2.flp")
+    titled(fl.path)
+    titled(newer)
+    fl.title = "Never Out - FL Studio 2026"
+    monkeypatch.setattr(project, "recent_projects", lambda: [fl.path, newer])
+    assert project.locate() == fl.path
+    saves = fl.sent.count("session.save")
+    assert project.locate() == fl.path and fl.sent.count("session.save") == saves
+    fl.saves_to, fl.undo = newer, "3/4"  # the composer worked on and saved a new version
+    assert project.locate() == newer
+
+
+def test_an_edit_right_after_loading_is_no_failed_load(fl, monkeypatch):
+    monkeypatch.setattr(app, "has_unsaved_changes", lambda: "session.mark" in fl.sent)
+    monkeypatch.setattr(project, "LOAD_TIMEOUT", 5)
+    project.open_project(fl.path)
+    assert len(fl.handed) == 1
 
 
 # Several edits with one reload
@@ -865,6 +893,15 @@ def test_edits_fl_does_not_load_are_reported_even_if_a_tool_hides_it(fl, monkeyp
         with pytest.raises(RuntimeError):
             project.link.before_command()
     assert fl.path.read_bytes() == original
+
+
+def test_a_full_disk_is_no_error_of_the_next_tool(fl, monkeypatch):
+    def full(*_):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(project, "make_backup", full)
+    with pytest.raises(RuntimeError, match="disk full"), project.one_reload():
+        project.edit_open_project(add_name("1"))
 
 
 def test_the_moment_without_a_file_while_fl_saves_is_no_error(fl, monkeypatch):

@@ -101,14 +101,18 @@ def _await_answer(path: Path, request_id: str, timeout: float) -> dict[str, Any]
 
 def _exchange(request: dict[str, Any], timeout: float) -> dict[str, Any]:
     folder = controller_dir()
-    answer_file = folder / "mcp_response.json"
+    command_file, answer_file = folder / "mcp_command.json", folder / "mcp_response.json"
     with _lock:
         port = _open_port()
         folder.mkdir(parents=True, exist_ok=True)
         answer_file.unlink(missing_ok=True)
-        (folder / "mcp_command.json").write_text(json.dumps(request), encoding="utf-8")
+        command_file.write_text(json.dumps(request), encoding="utf-8")
         port.send(mido.Message("note_on", note=TRIGGER_NOTE, velocity=127))
-        return _await_answer(answer_file, request["id"], timeout)
+        try:
+            return _await_answer(answer_file, request["id"], timeout)
+        finally:
+            # FL gets the note once it is free again, and must not run then what was given up
+            command_file.unlink(missing_ok=True)
 
 
 def command(action: str, *, timeout: float = 2.0, **params: Any) -> Any:

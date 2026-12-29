@@ -153,3 +153,23 @@ def test_wait_for_returns_the_accepted_or_the_last_value():
     values = iter([1, 2, 3])
     assert link.wait_for(lambda: next(values), lambda v: v == 2) == 2
     assert link.wait_for(lambda: 7, lambda v: False, timeout=0.01) == 7
+
+
+def test_a_command_given_up_is_never_run_later(fl, monkeypatch):
+    from flmcp import registry
+
+    ran = []
+    monkeypatch.setattr(registry, "FOLDER", fl.folder)
+    monkeypatch.setitem(registry.HANDLERS, "test.count", lambda: ran.append(1))
+    with pytest.raises(RuntimeError, match="did not answer"):
+        link.command("test.count", timeout=0.01)
+    registry.answer_pending()  # the note comes through once FL is free
+    assert ran == []
+
+    def twice(request, path):
+        registry.answer_pending()
+        registry.answer_pending()  # the note of an earlier command
+
+    fl.answer = twice
+    link.command("test.count")
+    assert ran == [1]

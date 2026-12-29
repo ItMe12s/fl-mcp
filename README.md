@@ -19,7 +19,8 @@ the project while the song plays. See [Working together](#working-together).
 - **Finishes files**: exports to a loudness target, cuts click free loops, packs one-shots for games.
 - **Keeps backups**: of the project, before a tool changes its file.
 
-Checked with FL Studio 26.2.3 on Windows 11.
+Tested with FL Studio 26.2.3 on Windows 11 only. It is written for FL Studio 2024 and later, but
+older versions than 26.2.3 may lack something: tell me in an issue.
 
 ## Working together
 
@@ -45,8 +46,8 @@ Your AI app may also offer these prompts:
 Limits of this:
 
 - A reload clears FL's undo history. Use a backup to go back.
-- `fl_changes` cannot see unsaved notes, clips and automation until you save. Nor does it compare
-  knobs inside plugins and instruments.
+- `fl_changes` cannot see unsaved notes, clips and automation until you save. Nor does it compare EQ,
+  routing, effect and plugin settings or envelopes.
 - The AI's own edits show up in `fl_changes` too: FL does not record who made a change.
 - The AI can still get things wrong, or not follow the guidance. Listen before you keep its work.
 

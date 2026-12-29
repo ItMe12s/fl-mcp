@@ -1,7 +1,7 @@
 # fl-mcp
 
 An MCP server that lets an AI use FL Studio on Windows like a person does, without mouse or
-keyboard. Python 3.12, FL Studio 2024 or later, checked with 26.2.3.
+keyboard. Python 3.12, FL Studio 2024 or later, tested with 26.2.3 only.
 
 ## Layout
 

@@ -28,9 +28,11 @@ DIALOG_GRACE = 2.0
 POLL = 0.05
 LOAD_POLL = 0.01  # must see a mark that FL shows for 0.03 s, see wait_loaded
 SETTLE = 0.5
+CHANGED_GRACE = 3.0
 BACKUPS_KEPT = 10
 
 _remembered: Path | None = None
+_confirmed: tuple | None = None  # see _look
 
 
 def _memory_file() -> Path:
@@ -72,39 +74,58 @@ def recent_projects() -> list[Path]:
     return found
 
 
-def title_name(loading: Path | None = None) -> str | None:
-    """File name of the open project, or None if it is untitled.
-
-    If the project has a title in its info and shows that on opening, FL's window has it in the
-    place of the file name. Then the files that could be open are asked for their title.
-    """
+def title_name() -> str | None:
+    """What FL calls the open project: its file name or, if the project has a title in its info
+    and shows that on opening, the title. None if it is untitled."""
     main = app.main_window()
     if main is None:
         raise RuntimeError("FL Studio is not running. Start it with fl_start.")
-    name = app.project_file_name(main.title)
-    shown = re.match(r"(.+?)\s+[-\u2013\u2014]\s+FL Studio", main.title)
-    if name or not shown:
-        return name
-    for path in ([loading] if loading else _last_project() + recent_projects()):
+    title = re.match(r"(.+?)\s+[-\u2013\u2014]\s+FL Studio", main.title)
+    return app.project_file_name(main.title) or (title[1].strip() if title else None)
+
+
+def is_called(path: Path, name: str) -> bool:
+    """Whether FL would call this file `name`."""
+    if path.name.lower() == name.lower():
+        return True
+    if not name.lower().endswith(".flp"):
         with contextlib.suppress(OSError, ValueError, struct.error):
-            if FlpProject.load(path).title.strip() == shown[1].strip():
-                return path.name
-    raise RuntimeError(
-        f"Cannot tell which file {shown[1]!r} is. Open it with fl_start and its path."
-    )
+            return FlpProject.load(path).title.strip() == name
+    return False
 
 
 def candidates(name: str) -> list[Path]:
     """Existing files that could be the open project called `name`, likeliest first."""
     found: dict[str, Path] = {}
     for path in _last_project() + recent_projects():
-        if path.name.lower() == name.lower() and path.is_file():
+        if path.is_file() and is_called(path, name):
             found.setdefault(os.path.normcase(os.path.abspath(path)), path)
     if not found:
         raise RuntimeError(
-            f"Cannot tell which folder {name} is in. Call fl_save_project with its full path."
+            f"Cannot tell where {name} is saved. Call fl_save_project with its full path."
         )
     return list(found.values())
+
+
+def _look(path: Path) -> tuple:
+    """What would differ if another project were open, or this file were another version."""
+    undo = command("session.state")["undo"]
+    return path, _stamp(path), title_name(), undo, command("channels.names")
+
+
+def is_confirmed(path: Path) -> bool:
+    """Whether a save or load showed that this is the open project's file, and still holds."""
+    with contextlib.suppress(OSError, RuntimeError):
+        return _confirmed is not None and _confirmed[0] == path and _look(path) == _confirmed
+    return False
+
+
+def _confirm(path: Path) -> None:
+    global _confirmed
+    remember(path)
+    _confirmed = None
+    with contextlib.suppress(OSError, RuntimeError):  # then the next look saves again
+        _confirmed = _look(path)
 
 
 def locate() -> Path:
@@ -115,9 +136,9 @@ def locate() -> Path:
             "The open project was never saved. Save it with fl_save_project and a path."
         )
     app.require_saved()
-    found = candidates(name)
-    # Of several files with this name, the one that changes when FL saves is it
-    return found[0] if len(found) == 1 else save_project()
+    # A new version of a song has its title, and a file name can be in two folders. The file
+    # that changes when FL saves is the open one
+    return next((path for path in candidates(name) if is_confirmed(path)), None) or save_project()
 
 
 def _stamp(path: Path) -> tuple[int, int]:
@@ -170,9 +191,9 @@ def save_project(known: Path | None = None) -> Path:
         for path, stamp in now.items():
             # unchanged since the last look, so FL has finished writing
             if stamp[0] != before[path][0] and last.get(path) == stamp and not dialog_since:
-                remember(path)
                 if path in old:
                     make_backup(path, old[path], before[path][0])
+                _confirm(path)
                 return path
         last = now
         time.sleep(POLL)
@@ -195,7 +216,7 @@ def save_as(path: str | Path) -> Path:
     app.require_ready()
     name = title_name()
     if path.exists():
-        if name and path.name.lower() == name.lower():
+        if name and is_called(path, name):
             return save_project(path)
         raise ValueError(f"{path} already exists. Pick another name")
     # FL's form takes a name only and puts an untitled project into its own Projects folder
@@ -239,6 +260,7 @@ def _reload(path: Path) -> None:
     try:
         app.hand_over(path)
         wait_loaded(path)
+        _confirm(path)
     except Exception:
         with contextlib.suppress(RuntimeError):  # FL is blocked; the selection is harmless
             command("session.unmark")
@@ -250,7 +272,8 @@ def wait_loaded(path: Path) -> None:
 
     About 0.1 s after it has loaded, FL (26.2.3) marks the project as changed for 0.03 to 0.2 s.
     Before that is over, a tool would find changes nobody made. If it does not come, SETTLE is
-    long enough.
+    long enough. If it stays, the composer or a plugin has already changed something: that is no
+    failed load.
     """
     deadline = time.monotonic() + LOAD_TIMEOUT
     dialog_since = loaded_since = None
@@ -264,12 +287,13 @@ def wait_loaded(path: Path) -> None:
             if loaded_since is None:
                 if command("session.is_marked"):
                     continue
-                if (title_name(path) or "").lower() != path.name.lower():
+                if not is_called(path, title_name() or ""):
                     continue
                 loaded_since = time.monotonic()
-            if app.has_unsaved_changes():
+            waited = time.monotonic() - loaded_since
+            if app.has_unsaved_changes() and waited < CHANGED_GRACE:
                 marked_changed = True
-            elif marked_changed or time.monotonic() - loaded_since >= SETTLE:
+            elif marked_changed or waited >= SETTLE:
                 return
         except RuntimeError:  # FL does not answer while it loads
             continue
@@ -287,7 +311,6 @@ def open_project(path: str | Path) -> Path:
     app.require_stopped()
     app.require_saved()
     _reload(path)
-    remember(path)
     return path
 
 
@@ -406,16 +429,16 @@ class _Edits:
         if edited:
             try:
                 _replace(self.path, lambda: edited.save(self.path))
-            except RuntimeError as error:
-                self.error = error
-                raise
+            except Exception as error:  # also a full disk
+                self.error = RuntimeError(str(error))
+                raise self.error from error
 
 
 _edits: _Edits | None = None
 
 
 @contextlib.contextmanager
-def one_reload() -> Iterator[None]:
+def one_reload() -> Iterator[_Edits]:
     """Let the project file edits made in here share one save and one reload.
 
     FL has to know them before it is asked for anything else, so any command loads them first.
@@ -425,7 +448,7 @@ def one_reload() -> Iterator[None]:
     _edits = _Edits()
     link.before_command = _edits.load
     try:
-        yield
+        yield _edits
     finally:
         link.before_command = None
         edits, _edits = _edits, None

@@ -12,7 +12,7 @@ from collections.abc import Callable
 from difflib import SequenceMatcher
 from pathlib import Path
 
-from fl_mcp.flp import FlpProject, automation, playlist
+from fl_mcp.flp import FlpProject, automation, markers, playlist
 from fl_mcp.flp import events as ev
 from fl_mcp.flp import notes as flp_notes
 from fl_mcp.live import app, project
@@ -62,6 +62,8 @@ def _read_file(name: str | None) -> tuple[Path | None, dict | None, str]:
     if len(paths) > 1:  # only saving would tell them apart
         return None, None, "left out: several files have this name"
     state = "as last saved" if app.has_unsaved_changes() else "current"
+    if not (name.lower().endswith(".flp") or project.is_confirmed(paths[0])):
+        state += f", if {paths[0]} is the open file"  # another version can have its title
     try:
         part = file_part(FlpProject.load(paths[0]))
     except (OSError, ValueError, struct.error):
@@ -92,6 +94,7 @@ def file_part(flp: FlpProject) -> dict:
     return {
         "channels": [{"index": index, **found} for index, found in known.items()],
         "patterns": flp.patterns(),
+        "markers": markers.read(flp),
         "notes": {
             (pattern, channel): flp_notes.read(flp, pattern, channel)
             for pattern, channel in used
@@ -199,6 +202,16 @@ def _markers(before: list[dict], after: list[dict]) -> dict:
     return _area(added=added, removed=removed, changed=changed)
 
 
+def _marker_places(before: list[dict], after: list[dict]) -> dict:
+    """The markers again, with their positions and time signatures, which FL does not tell."""
+    pairs, removed, added = _align(before, after, lambda m: m["name"])
+    changed = [
+        {"marker": new["marker"], "name": new["name"], **fields}
+        for old, new in pairs if (fields := _fields(old, new, ("marker",)))
+    ]
+    return _area(added=added, removed=removed, changed=changed)
+
+
 def diff_live(before: dict, after: dict) -> dict:
     """The areas of FL's overview that differ."""
     old_tracks, new_tracks = before["playlist"], after["playlist"]
@@ -232,6 +245,7 @@ def diff_files(before: dict, after: dict) -> dict:
         return {"channel": number if number >= 0 else -1 - number, "name": names[number]}
 
     return _area(
+        markers=_marker_places(before["markers"], after["markers"]),
         notes=_notes(before, after, now, channel),
         clips=_clips(before["clips"], after["clips"], now),
         automation=_automation(before["automation"], after["automation"], now, channel),

@@ -6,6 +6,7 @@ from pathlib import Path
 # Next to device_FLStudioMCP.py. FL does not let scripts read the registry to find it.
 FOLDER = Path(__file__).parent.parent
 HANDLERS = {}
+_last = None  # the command run last
 
 
 def handler(action):
@@ -35,6 +36,14 @@ def run(text):
 
 def answer_pending():
     """Run the command in the command file and write its answer."""
-    answer = run((FOLDER / "mcp_command.json").read_text(encoding="utf-8"))
+    global _last
+    try:
+        text = (FOLDER / "mcp_command.json").read_text(encoding="utf-8")
+    except FileNotFoundError:  # the server gave it up while FL was busy
+        return
+    if text == _last:  # the notes of several commands came at once, each has its own id
+        return
+    _last = text
+    answer = run(text)
     # FL's Python cannot rename files, so the server retries until this parses
     (FOLDER / "mcp_response.json").write_text(answer, encoding="utf-8")

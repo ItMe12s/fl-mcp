@@ -2,7 +2,7 @@
 
 import pytest
 
-from fl_mcp.flp import FlpProject, automation, notes, playlist
+from fl_mcp.flp import FlpProject, automation, markers, notes, playlist
 from fl_mcp.live import app, changes, project
 from tests.flp_builder import build
 
@@ -218,3 +218,14 @@ def test_another_project_is_a_first_look(fl, tmp_path):
     fl.paths[0].parent.mkdir()
     fl.paths[0].write_bytes(build())
     assert changes.since_last_look()["first_look"]
+
+
+def test_moved_markers_and_new_time_signatures_are_seen():
+    song = FlpProject(build())
+    before = changes.file_part(song)
+    markers.edit(song, [], [{"beat": 8, "numerator": 3, "denominator": 4}])
+    middle = changes.file_part(song)
+    assert changes.diff_files(before, middle)["markers"]["added"][0]["numerator"] == 3
+    markers.edit(song, [{"marker": 0, "beat": 16}])
+    moved = changes.diff_files(middle, changes.file_part(song))["markers"]["changed"]
+    assert moved == [{"marker": 0, "name": "3/4", "beat": [8, 16]}]
