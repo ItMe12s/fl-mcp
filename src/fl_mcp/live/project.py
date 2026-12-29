@@ -14,12 +14,12 @@ import shutil
 import struct
 import time
 import winreg
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from fl_mcp.flp import FlpProject
-from fl_mcp.live import app
+from fl_mcp.live import app, link
 from fl_mcp.live.link import command, controller_dir, settings_dir
 
 SAVE_TIMEOUT = 15.0
@@ -380,12 +380,66 @@ def _replace(path: Path, write: Callable[[], object]) -> None:
         ) from error
 
 
+class _Edits:
+    """Edits of the project file that FL has not loaded yet, see one_reload."""
+
+    def __init__(self) -> None:
+        self.path: Path | None = None
+        self.project: FlpProject | None = None
+        self.error: RuntimeError | None = None
+
+    def apply[T](self, change: Callable[[FlpProject], T]) -> T:
+        if self.project is None:
+            app.require_stopped()
+            self.path = save_project()
+            self.project = FlpProject.load(self.path)
+        trial = self.project.copy()  # a change that raises half way leaves nothing behind
+        result = change(trial)
+        self.project = trial
+        return result
+
+    def load(self) -> None:
+        """Let FL load what is waiting."""
+        if self.error:  # the edits are lost, which must not pass for an error of a later tool
+            raise self.error
+        edited, self.project = self.project, None  # first, as _replace sends commands itself
+        if edited:
+            try:
+                _replace(self.path, lambda: edited.save(self.path))
+            except RuntimeError as error:
+                self.error = error
+                raise
+
+
+_edits: _Edits | None = None
+
+
+@contextlib.contextmanager
+def one_reload() -> Iterator[None]:
+    """Let the project file edits made in here share one save and one reload.
+
+    FL has to know them before it is asked for anything else, so any command loads them first.
+    Those made before an exception are loaded too.
+    """
+    global _edits
+    _edits = _Edits()
+    link.before_command = _edits.load
+    try:
+        yield
+    finally:
+        link.before_command = None
+        edits, _edits = _edits, None
+        edits.load()
+
+
 def edit_open_project[T](change: Callable[[FlpProject], T]) -> T:
     """Save the open project, apply `change` to the file and reload it in FL.
 
     A backup is kept, and the original file is put back if anything fails after writing.
     Nothing is written or reopened if `change` raises.
     """
+    if _edits:
+        return _edits.apply(change)
     app.require_stopped()
     path = save_project()
     project = FlpProject.load(path)
@@ -396,4 +450,6 @@ def edit_open_project[T](change: Callable[[FlpProject], T]) -> T:
 
 def read_open_project() -> FlpProject:
     """Load the open project's file. Raises if FL holds changes the file does not have."""
+    if _edits and _edits.project:
+        return _edits.project.copy()
     return FlpProject.load(locate())

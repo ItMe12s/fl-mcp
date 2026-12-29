@@ -8,6 +8,7 @@ import os
 import struct
 import tempfile
 from collections.abc import Iterator
+from copy import copy
 from pathlib import Path
 
 from fl_mcp.flp import events as ev
@@ -33,6 +34,12 @@ class FlpProject:
     @classmethod
     def load(cls, path: str | os.PathLike) -> FlpProject:
         return cls(Path(path).read_bytes())
+
+    def copy(self) -> FlpProject:
+        """One to change on its own. Events are never changed in place, so they are shared."""
+        other = copy(self)
+        other.events = [*self.events]
+        return other
 
     def to_bytes(self) -> bytes:
         header = struct.pack("<hHH", self._format, self.channel_count, self.ppq)

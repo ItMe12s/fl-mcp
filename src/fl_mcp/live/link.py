@@ -24,6 +24,7 @@ POLL = 0.01
 
 _lock = Lock()  # one command file is shared by all tools
 _port: Any = None
+before_command: Callable[[], None] | None = None  # see project.one_reload
 
 
 def _registry(key: str, value: str) -> str:
@@ -112,6 +113,8 @@ def _exchange(request: dict[str, Any], timeout: float) -> dict[str, Any]:
 
 def command(action: str, *, timeout: float = 2.0, **params: Any) -> Any:
     """Run a controller command. Parameters that are None are left out. Raises on failure."""
+    if before_command:
+        before_command()
     request = {
         "id": uuid4().hex,
         "action": action,

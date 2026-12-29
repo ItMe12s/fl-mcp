@@ -30,7 +30,8 @@ Three kinds of tools:
 - Live tools change the running FL at once, and FL's undo covers most of them.
 - Project file tools ("Reloads the project" in their text) save the project, edit the file,
   keep a backup and reopen it, about 2 seconds. That clears FL's undo; fl_restore_backup goes
-  back instead. Send everything of one kind in one call. They need a project that has a file:
+  back instead. Send everything of one kind in one call, and several such calls in one fl_batch:
+  they share one reload. They need a project that has a file:
   fl_new_project, fl_start with a path, or fl_save_project with a path. They wait while the song
   plays, then fail: do not stop playback you did not start, ask or try later.
 - fl_look, fl_click and fl_press see and operate any window of FL and its plugins, for what no
@@ -85,6 +86,11 @@ def _only_server() -> Iterator[None]:
             msvcrt.locking(file.fileno(), msvcrt.LK_UNLCK, 1)
 
 
+# Every tool's function by name, for fl_batch
+functions: dict[str, Callable] = {}
+destroying: set[str] = set()
+
+
 def _shorten(parameters: dict) -> None:
     """Describe an optional parameter as one to leave out, not as one that may be null too.
 
@@ -124,6 +130,9 @@ def tool(fn: Callable | None = None, *, reads: bool = False, destroys: bool = Fa
     )
     _shorten(made.parameters)
     mcp.add_tool(made)
+    functions[fn.__name__] = fn
+    if destroys:
+        destroying.add(fn.__name__)
     return fn
 
 

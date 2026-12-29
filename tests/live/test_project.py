@@ -817,3 +817,59 @@ def test_a_title_in_the_project_info_stands_for_the_file(fl):
         project.title_name()
     fl.title = "FL Studio 2026"
     assert project.title_name() is None
+
+
+# Several edits with one reload
+
+
+def add_name(text):
+    def change(found):
+        k = found.find(ev.CHANNEL_NAME)
+        found.events[k] = (ev.CHANNEL_NAME, found.encode(found.decode(found.events[k][1]) + text))
+        return found.decode(found.events[k][1])
+
+    return change
+
+
+def test_edits_in_a_row_share_one_reload(fl):
+    with project.one_reload():
+        first = project.edit_open_project(add_name("1"))
+        assert project.edit_open_project(add_name("2")) == first + "2"
+        assert project.read_open_project().channels()[0]["name"] == first + "2"
+        assert not fl.handed
+    assert len(fl.handed) == 1
+    assert FlpProject.load(fl.path).channels()[0]["name"] == first + "2"
+    project.edit_open_project(add_name("3"))
+    assert len(fl.handed) == 2
+
+
+def test_an_edit_that_fails_half_way_leaves_the_others(fl):
+    def broken(found):
+        add_name("bad")(found)
+        raise ValueError("no")
+
+    with pytest.raises(ValueError, match="no"), project.one_reload():
+        good = project.edit_open_project(add_name("1"))
+        project.edit_open_project(broken)
+    assert FlpProject.load(fl.path).channels()[0]["name"] == good
+
+
+def test_fl_loads_the_edits_before_any_command(fl, monkeypatch):
+    from fl_mcp.live import link
+
+    monkeypatch.setattr(link, "_exchange", lambda request, timeout: {"result": len(fl.handed)})
+    with project.one_reload():
+        project.edit_open_project(add_name("1"))
+        assert link.command("session.state") == 1
+        project.edit_open_project(add_name("2"))
+    assert len(fl.handed) == 2
+
+
+def test_edits_fl_does_not_load_are_reported_even_if_a_tool_hides_it(fl, monkeypatch):
+    original = fl.path.read_bytes()
+    fl.loads = False
+    with pytest.raises(RuntimeError, match="is restored"), project.one_reload():
+        project.edit_open_project(add_name("1"))
+        with pytest.raises(RuntimeError):
+            project.link.before_command()
+    assert fl.path.read_bytes() == original
