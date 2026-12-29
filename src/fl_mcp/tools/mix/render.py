@@ -147,7 +147,8 @@ def fl_render(
             sound effects in one project.
         only: Only these mixer tracks, channels or patterns.
         mode: What the mix or stems play (default: as saved in the project).
-        close_fl: Allow closing and reopening a running FL. Needs saved changes.
+        close_fl: Allow closing and reopening a running FL. Needs saved changes and waits while
+            the song plays.
         project_path: The .flp to render while FL is closed.
         analyze: Measure WAV files as fl_analyze_audio does.
         timeout: Seconds to wait for all files.
@@ -162,7 +163,7 @@ def fl_render(
     if was_open and project_path:
         raise ValueError("FL is open: its own project is rendered, leave project_path out")
     if was_open:
-        app.require_ready()
+        app.require_stopped()
         app.require_saved()
         source = project.locate()
     elif project_path:

@@ -14,7 +14,7 @@ import shutil
 import time
 import winreg
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from fl_mcp.flp import FlpProject
@@ -120,7 +120,10 @@ def _raise_if_dialog(since: float | None) -> float | None:
 
 
 def save_project(known: Path | None = None) -> Path:
-    """Save the open project to its own file and return that file, `known` if it is not found."""
+    """Save the open project to its own file and return that file, `known` if it is not found.
+
+    Unsaved changes overwrite what the composer last saved, so a backup of that is kept.
+    """
     app.require_ready()
     name = title_name()
     if name is None:
@@ -129,6 +132,8 @@ def save_project(known: Path | None = None) -> Path:
             "The open project was never saved. Save it with fl_save_project and a path."
         )
     before = {path: _stamp(path) for path in ([known] if known else candidates(name))}
+    # Which of them is the open one shows only after the save
+    old = {path: path.read_bytes() for path in before} if app.has_unsaved_changes() else {}
     try:
         command("session.save", timeout=SAVE_TIMEOUT)
     except RuntimeError:
@@ -145,6 +150,8 @@ def save_project(known: Path | None = None) -> Path:
             # unchanged since the last look, so FL has finished writing
             if stamp[0] != before[path][0] and last.get(path) == stamp and not dialog_since:
                 remember(path)
+                if path in old:
+                    make_backup(path, old[path], before[path][0])
                 return path
         last = now
     listed = ", ".join(str(p) for p in before)
@@ -169,13 +176,15 @@ def save_as(path: str | Path) -> Path:
         if name and path.name.lower() == name.lower():
             return save_project(path)
         raise ValueError(f"{path} already exists. Pick another name")
+    # FL's form takes a name only and puts an untitled project into its own Projects folder
+    source = settings_dir().parent / "Projects" / path.stem / path.name
+    if name is not None or source != path:  # it gets reopened
+        app.require_stopped()
     old: dict[Path, bytes] = {}
     if name is not None:
         old = {file: file.read_bytes() for file in candidates(name)}
         source = save_project()
     else:
-        # FL's form takes a name only and puts the project into its own Projects folder
-        source = settings_dir().parent / "Projects" / path.stem / path.name
         if source.exists():
             raise ValueError(f"FL would save to {source}, which exists. Pick another name")
         with contextlib.suppress(RuntimeError):  # FL answers only once the form is gone
@@ -188,6 +197,7 @@ def save_as(path: str | Path) -> Path:
             time.sleep(POLL)
         remember(source)
     if source != path:
+        app.require_stopped()  # before writing: a retry would find the new file there
         path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, path)
         open_project(path)
@@ -240,7 +250,7 @@ def open_project(path: str | Path) -> Path:
     path = Path(path).resolve()
     if path.suffix.lower() != ".flp" or not path.is_file():
         raise RuntimeError(f"Not an existing .flp file: {path}")
-    app.require_ready()
+    app.require_stopped()
     app.require_saved()
     _reload(path)
     remember(path)
@@ -262,19 +272,30 @@ def new_project(path: str | Path, template: str | Path | None = None) -> Path:
     if not source.is_file():
         raise RuntimeError(f"No such template: {source}")
     # Check before writing anything
-    app.require_ready()
+    app.require_stopped()
     app.require_saved()
     path.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, path)
     return open_project(path)
 
 
-def make_backup(path: Path) -> Path:
-    """Copy the project into its Backup folder, keeping the last few of these copies."""
+def make_backup(path: Path, data: bytes | None = None, saved_ns: int = 0) -> Path:
+    """Copy the project into its Backup folder, keeping the last few of these copies.
+
+    `data` and `saved_ns` stand for the file as it was before a save: its bytes and its
+    modification time, which backups() sorts by.
+    """
     folder = path.parent / "Backup"
     folder.mkdir(exist_ok=True)
-    backup = folder / f"{path.stem}.mcp-{datetime.now():%Y%m%d-%H%M%S-%f}.flp"
-    shutil.copy2(path, backup)
+    made = datetime.now()
+    # The clock is coarse: two backups in a row can get one time, which must not overwrite
+    while (backup := folder / f"{path.stem}.mcp-{made:%Y%m%d-%H%M%S-%f}.flp").exists():
+        made += timedelta(microseconds=1)
+    if data is None:
+        shutil.copy2(path, backup)
+    else:
+        backup.write_bytes(data)
+        os.utime(backup, ns=(saved_ns, saved_ns))
     ours = re.compile(re.escape(path.stem) + r"\.mcp-\d{8}-\d{6}-\d{6}\.flp", re.IGNORECASE)
     for old in sorted(p for p in folder.iterdir() if ours.fullmatch(p.name))[:-BACKUPS_KEPT]:
         old.unlink()
@@ -294,16 +315,25 @@ def backups(path: Path) -> list[Path]:
 
 def restore(copy: Path) -> Path:
     """Put a backup in the place of the open project, after backing that up too."""
+    app.require_stopped()
+    # Look before saving: the backup a save makes may push this copy out
+    name = title_name()
+    owners = [p for p in candidates(name) if copy in backups(p)] if name else []
+    if name and not owners:
+        raise ValueError(f"{copy} is not a backup of {name}")
+    data = copy.read_bytes() if owners else b""
     path = save_project()
-    if copy not in backups(path):
-        raise ValueError(f"{copy} is not a backup of {path.name}")
-    data = copy.read_bytes()  # the new backup may push this one out
+    if path not in owners:
+        raise ValueError(f"{copy} is not a backup of {path}")
     _replace(path, lambda: path.write_bytes(data))
     return path
 
 
 def _replace(path: Path, write: Callable[[], object]) -> None:
     """Back the project up, write its file anew and reload it. A failure puts it back."""
+    # The composer may have pressed play or edited since the save
+    app.require_stopped()
+    app.require_saved()
     backup = make_backup(path)
     try:
         write()
@@ -322,10 +352,10 @@ def edit_open_project[T](change: Callable[[FlpProject], T]) -> T:
     A backup is kept, and the original file is put back if anything fails after writing.
     Nothing is written or reopened if `change` raises.
     """
+    app.require_stopped()
     path = save_project()
     project = FlpProject.load(path)
     result = change(project)
-    app.require_saved()  # the user may have edited in FL meanwhile
     _replace(path, lambda: project.save(path))
     return result
 

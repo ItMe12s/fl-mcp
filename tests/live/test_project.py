@@ -1,6 +1,7 @@
 """project.py, app.py and render.py. FL, its windows and its processes are all faked."""
 
 import os
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -25,6 +26,7 @@ class FakeFL:
         self.processes = {10: ""}
         self.unsaved = False
         self.recording = False
+        self.playing = 0  # how many more looks find the song playing
         self.dialog = None
         self.dialog_on_save = None
         self.writes = None
@@ -37,7 +39,9 @@ class FakeFL:
     def command(self, action, *, timeout=2.0, **params):
         self.sent.append(action)
         if action == "session.state":
-            return {"unsaved_changes": self.unsaved, "recording": self.recording}
+            self.playing -= 1
+            return {"unsaved_changes": self.unsaved, "recording": self.recording,
+                    "playing": self.playing >= 0}
         if action == "session.save":
             if self.dialog_on_save:
                 self.dialog = self.dialog_on_save
@@ -91,6 +95,8 @@ def fl(monkeypatch, tmp_path):
     for name, value in (("POLL", 0.002), ("SAVE_TIMEOUT", 0.25), ("LOAD_TIMEOUT", 0.25),
                         ("DIALOG_GRACE", 0.01)):
         monkeypatch.setattr(project, name, value)
+    monkeypatch.setattr(app, "PLAY_WAIT", 0.05)
+    monkeypatch.setattr(app, "PLAY_POLL", 0.002)
     return fake
 
 
@@ -187,7 +193,7 @@ def test_save_as_copies_and_continues_in_the_new_file(fl, tmp_path):
 
 @pytest.mark.parametrize("action", ["open", "new", "edit", "read"])
 def test_unsaved_work_is_never_discarded(fl, tmp_path, action):
-    fl.unsaved = True
+    fl.unsaved = action != "edit"
     new = tmp_path / "new.flp"
     calls = {
         "open": lambda: project.open_project(fl.path),
@@ -270,6 +276,16 @@ def test_only_our_oldest_backups_are_pruned(fl):
     assert all(p.exists() for p in foreign)
 
 
+def test_backups_made_at_the_same_time_do_not_overwrite(fl, monkeypatch):
+    class Stopped(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2030, 1, 1)
+
+    monkeypatch.setattr(project, "datetime", Stopped)
+    assert project.make_backup(fl.path) != project.make_backup(fl.path)
+
+
 def test_restore_puts_a_backup_in_place_and_keeps_the_present(fl):
     original = fl.path.read_bytes()
     project.edit_open_project(rename_channel)
@@ -306,6 +322,123 @@ def test_restore_refuses_the_backup_of_another_project(fl):
 
 def test_the_oldest_of_ten_backups_can_be_restored(fl):
     oldest = old_backups(fl.path.parent / "Backup", "song", project.BACKUPS_KEPT)[0]
+    project.restore(oldest)
+    assert fl.path.read_bytes() == b"old 0"
+
+
+# The composer is listening
+
+FOREVER = float("inf")
+
+
+def backup_files(fl) -> list[Path]:
+    return sorted((fl.path.parent / "Backup").glob("*.flp"))
+
+
+def test_playback_that_stops_in_time_is_waited_for(fl):
+    fl.playing = 3
+    assert project.edit_open_project(rename_channel) == "done"
+    assert len(fl.handed) == 1
+
+
+@pytest.mark.parametrize("action", ["edit", "restore", "open", "new", "save_as", "close"])
+def test_a_playing_song_is_left_alone(fl, monkeypatch, tmp_path, action):
+    [old] = old_backups(fl.path.parent / "Backup", "song", 1)
+    original = fl.path.read_bytes()
+    posted = []
+    monkeypatch.setattr(app, "user32", type("User32", (), {
+        "PostMessageW": lambda self, *args: posted.append(args)})())
+    fl.playing, fl.unsaved = FOREVER, action in ("edit", "restore", "save_as")
+    new = tmp_path / "new.flp"
+    calls = {
+        "edit": lambda: project.edit_open_project(rename_channel),
+        "restore": lambda: project.restore(old),
+        "open": lambda: project.open_project(fl.path),
+        "new": lambda: project.new_project(new, template=fl.path),
+        "save_as": lambda: project.save_as(new),
+        "close": lambda: app.close_fl(),
+    }
+    with pytest.raises(RuntimeError, match="composer is listening.*fl_transport.*started"):
+        calls[action]()
+    assert "session.save" not in fl.sent and "session.mark" not in fl.sent
+    assert fl.path.read_bytes() == original and not new.exists()
+    assert fl.handed == [] and posted == [] and backup_files(fl) == [old]
+
+
+def test_playback_started_during_an_edit_stops_the_reload(fl):
+    original = fl.path.read_bytes()
+
+    def change(found):
+        rename_channel(found)
+        fl.playing = FOREVER
+
+    with pytest.raises(RuntimeError, match="listening"):
+        project.edit_open_project(change)
+    assert fl.path.read_bytes() == original
+    assert fl.handed == [] and not (fl.path.parent / "Backup").exists()
+
+
+def test_playback_started_during_save_as_writes_no_new_file(fl, monkeypatch, tmp_path):
+    save = project.save_project
+
+    def save_then_play():
+        saved = save()
+        fl.playing = FOREVER
+        return saved
+
+    monkeypatch.setattr(project, "save_project", save_then_play)
+    with pytest.raises(RuntimeError, match="listening"):
+        project.save_as(tmp_path / "new.flp")
+    assert not (tmp_path / "new.flp").exists() and fl.handed == []
+
+
+def test_reading_and_saving_do_not_wait(fl):
+    fl.playing = FOREVER
+    assert project.save_project() == fl.path
+    assert project.save_as(fl.path) == fl.path.resolve()
+    assert project.locate() == fl.path.resolve()
+    project.read_open_project()
+
+
+# Unsaved work
+
+
+def test_saving_unsaved_work_keeps_the_last_saved_file(fl):
+    original = fl.path.read_bytes()
+    os.utime(fl.path, (5000, 5000))
+    fl.unsaved, fl.writes = True, b"newer"
+    project.save_project()
+    [copy] = project.backups(fl.path)
+    assert copy.read_bytes() == original
+    assert copy.stat().st_mtime == 5000
+
+
+def test_saving_a_clean_project_keeps_no_copy(fl):
+    project.save_project()
+    assert not (fl.path.parent / "Backup").exists()
+
+
+def test_only_the_open_project_of_that_name_is_backed_up(fl, monkeypatch, tmp_path):
+    other = tmp_path / "old" / "song.flp"
+    other.parent.mkdir()
+    other.write_bytes(b"other")
+    monkeypatch.setattr(project, "recent_projects", lambda: [other, fl.path])
+    fl.unsaved = True
+    project.save_project()
+    assert len(backup_files(fl)) == 1
+    assert not (other.parent / "Backup").exists()
+
+
+def test_an_edit_of_unsaved_work_keeps_both_earlier_states(fl):
+    original = fl.path.read_bytes()
+    fl.unsaved, fl.writes = True, build(names=("Unsaved",))
+    project.edit_open_project(rename_channel)
+    assert [b.read_bytes() for b in backup_files(fl)] == [original, fl.writes]
+
+
+def test_the_oldest_backup_survives_until_restored_over_unsaved_work(fl):
+    oldest = old_backups(fl.path.parent / "Backup", "song", project.BACKUPS_KEPT)[0]
+    fl.unsaved = True
     project.restore(oldest)
     assert fl.path.read_bytes() == b"old 0"
 
@@ -353,7 +486,7 @@ def program(monkeypatch, tmp_path):
     monkeypatch.setattr(app, "open_dialog", lambda: state["dialog"])
     monkeypatch.setattr(app, "main_window", lambda found=None: MAIN)
     monkeypatch.setattr(app, "command", lambda action, **_: {
-        "recording": state["recording"], "unsaved_changes": state["unsaved"]})
+        "recording": state["recording"], "unsaved_changes": state["unsaved"], "playing": False})
     monkeypatch.setattr(app, "find_fl_exe", lambda: tmp_path / "FL64.exe")
     monkeypatch.setattr(app.subprocess, "Popen", Helper)
     for name in ("song.flp", "lead.fst"):
@@ -592,6 +725,15 @@ def test_render_needs_leave_to_close_fl(rendering):
     with pytest.raises(RuntimeError, match="unsaved"):
         render.fl_render(close_fl=True)
     assert calls == []
+
+
+def test_render_does_not_interrupt_playback(rendering, monkeypatch):
+    fl, calls = rendering
+    fl.playing = float("inf")
+    monkeypatch.setattr(render, "variants", lambda *a: pytest.fail("worked before waiting"))
+    with pytest.raises(RuntimeError, match="listening"):
+        render.fl_render(close_fl=True)
+    assert calls == [] and "session.save" not in fl.sent
 
 
 def test_render_closes_reopens_and_overwrites_nothing(rendering):

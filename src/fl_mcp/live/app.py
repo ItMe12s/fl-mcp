@@ -27,6 +27,8 @@ WINDOWS_DIALOG = "#32770"
 DIALOG_CLASSES = (MESSAGE_CLASS, SAVE_AS_CLASS, "TMissingPluginsForm", WINDOWS_DIALOG)
 HAND_OVER_TIMEOUT = 15.0
 CLOSE_TIMEOUT = 30.0
+PLAY_WAIT = 10.0
+PLAY_POLL = 0.5
 _WM_CLOSE = 0x0010
 
 kernel32 = ctypes.WinDLL("kernel32")
@@ -245,6 +247,23 @@ def require_ready() -> Window:
     return main
 
 
+def require_stopped() -> Window:
+    """require_ready, then give the song PLAY_WAIT seconds to end.
+
+    For all that reloads or closes the project, which would cut the composer off.
+    """
+    main = require_ready()
+    deadline = time.monotonic() + PLAY_WAIT
+    while command("session.state")["playing"]:
+        if time.monotonic() >= deadline:
+            raise RuntimeError(
+                "The song is playing: the composer is listening. Try again later or ask them. "
+                "Stop playback with fl_transport only if you started it."
+            )
+        time.sleep(PLAY_POLL)
+    return main
+
+
 def hand_over(path: str | Path) -> None:
     """Give a .flp or .fst to the running FL. Loading is not confirmed here."""
     path = Path(path).resolve()
@@ -354,7 +373,7 @@ def name_new_project(name: str) -> None:
 
 def close_fl(unsaved: str | None = None) -> None:
     """Close FL the normal way. With unsaved work it needs to know: "save" or "discard"."""
-    main = require_ready()
+    main = require_stopped()
     if unsaved is None:
         require_saved()
     user32.PostMessageW(wintypes.HWND(main.hwnd), _WM_CLOSE, 0, 0)
