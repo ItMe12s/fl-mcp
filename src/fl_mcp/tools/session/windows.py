@@ -50,7 +50,7 @@ def _after() -> list:
     return _show(ui.current())
 
 
-@tool
+@tool(reads=True)
 def fl_look(window: str | None = None, region: list[int] | None = None) -> list:
     """Get a picture of one of FL Studio's windows, opening it if needed.
 
@@ -69,7 +69,7 @@ def fl_look(window: str | None = None, region: list[int] | None = None) -> list:
     return _show(_open(window) if window else ui.current(), region and tuple(region))
 
 
-@tool
+@tool(destroys=True)
 def fl_click(
     window: str,
     x: float,
@@ -113,7 +113,7 @@ def fl_click(
     return _after()
 
 
-@tool
+@tool(destroys=True)
 def fl_press(
     keys: list[str] | None = None,
     text: str | None = None,
@@ -140,7 +140,7 @@ def fl_press(
     return _after()
 
 
-@tool
+@tool(destroys=True)
 def fl_answer_dialog(answer: str | None = None, file: str | None = None) -> dict:
     """Answer the dialog FL Studio waits on, see it with fl_look.
 

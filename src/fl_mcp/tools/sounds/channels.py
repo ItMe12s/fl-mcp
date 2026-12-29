@@ -9,7 +9,7 @@ from fl_mcp.core import tool
 from fl_mcp.live.link import command, wait_for
 
 
-@tool
+@tool(reads=True)
 def fl_get_channels(channel: int | None = None) -> list | dict:
     """Channel rack channels. volume 0-1, pan -1 to 1. The list leaves out flags that are off.
 
@@ -118,7 +118,7 @@ def fl_play_note(channel: int, midi: int, velocity: float = 0.8, seconds: float 
     return {"channel": channel, "midi": midi, "seconds": seconds}
 
 
-@tool
+@tool(reads=True)
 def fl_get_steps(channel: int) -> dict:
     """The current pattern's step sequencer row of a channel. A step is its index, or an object
     with the values that are not the default.
@@ -129,7 +129,7 @@ def fl_get_steps(channel: int) -> dict:
     return command("channels.steps", channel=channel)
 
 
-@tool
+@tool(destroys=True)
 def fl_set_steps(
     channel: int,
     steps: list[int | dict] | None = None,

@@ -57,7 +57,7 @@ def _unconfirmed(info: dict, asked: dict) -> list[str]:
     return wrong
 
 
-@tool
+@tool(reads=True)
 def fl_get_mixer(track: int | None = None) -> dict:
     """Get one mixer track in full, or an overview of every track in use.
 
@@ -150,7 +150,7 @@ def fl_set_mixer_track(
     return info
 
 
-@tool
+@tool(reads=True)
 def fl_get_peaks(track: int | None = None, seconds: float = 1.0) -> dict:
     """Measure the peak level of mixer tracks while FL is playing.
 

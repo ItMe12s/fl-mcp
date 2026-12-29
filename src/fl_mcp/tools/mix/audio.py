@@ -9,7 +9,7 @@ from fl_mcp import audio
 from fl_mcp.core import tool
 
 
-@tool
+@tool(reads=True)
 def fl_analyze_audio(path: str, reference: str | None = None, picture: bool = False) -> dict:
     """Measure an audio file: loudness, peaks, clipping, spectrum, stereo, silence, sync point.
 
@@ -32,7 +32,7 @@ def fl_analyze_audio(path: str, reference: str | None = None, picture: bool = Fa
     return result
 
 
-@tool
+@tool(destroys=True)
 def fl_export_audio(
     source: str,
     target: str,
@@ -76,7 +76,7 @@ def fl_export_audio(
     )
 
 
-@tool
+@tool(destroys=True)
 def fl_make_loop(
     source: str,
     target: str,
@@ -103,7 +103,7 @@ def fl_make_loop(
     )
 
 
-@tool
+@tool(destroys=True)
 def fl_pack_sounds(
     items: list[dict],
     target: str,

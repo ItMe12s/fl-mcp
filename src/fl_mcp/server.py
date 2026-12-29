@@ -3,7 +3,7 @@
 import importlib
 import pkgutil
 
-from fl_mcp import tools
+from fl_mcp import prompts, tools  # noqa: F401 - prompts registers its own
 from fl_mcp.core import mcp
 
 for _module in pkgutil.walk_packages(tools.__path__, f"{tools.__name__}."):

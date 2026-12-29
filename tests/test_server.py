@@ -25,7 +25,8 @@ def declared() -> list[tuple[str, ast.FunctionDef]]:
         for path in TOOLS_DIR.rglob("*.py")
         for node in ast.parse(path.read_text(encoding="utf-8")).body
         if isinstance(node, ast.FunctionDef)
-        and any(getattr(mark, "id", "") == "tool" for mark in node.decorator_list)
+        # @tool or @tool(...)
+        and "tool" in [getattr(getattr(m, "func", m), "id", "") for m in node.decorator_list]
     ]
 
 
@@ -108,11 +109,59 @@ def test_tools_run_one_at_a_time(monkeypatch):
         active -= 1
 
     registered = []
-    monkeypatch.setattr(core.mcp, "tool", registered.append)
+    monkeypatch.setattr(core.mcp, "add_tool", registered.append)
     core.tool(slow)
-    threads = [threading.Thread(target=registered[0]) for _ in range(3)]
+    threads = [threading.Thread(target=registered[0].fn) for _ in range(3)]
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join()
     assert most == 1
+
+
+def test_only_what_reads_is_labelled_read_only():
+    for name, tool in TOOLS.items():
+        reads = tool.annotations.read_only_hint
+        assert not (reads and tool.annotations.destructive_hint)
+        text = " ".join(tool.description.split()).lower()
+        assert not (reads and "reloads the project" in text), name
+    assert TOOLS["fl_status"].annotations.read_only_hint
+    assert TOOLS["fl_delete"].annotations.destructive_hint
+
+
+def test_dicts_stay_structured_without_a_schema():
+    async def call():
+        async with Client(server.mcp) as client:
+            return await client.call_tool("fl_get_mixer", {"track": None})
+
+    assert "tracks" in asyncio.run(call()).structured_content
+
+
+def test_optional_parameters_are_described_without_null():
+    track = TOOLS["fl_get_mixer"].parameters["properties"]["track"]
+    assert track == {"type": "integer", "description": track["description"]}
+    # Here null means something else than leaving it out
+    assert "null" in str(TOOLS["fl_export_audio"].parameters["properties"]["trim_db"])
+
+
+def test_another_server_is_kept_out(monkeypatch, tmp_path):
+    monkeypatch.setattr(core, "LOCK_FILE", tmp_path / "lock")
+    monkeypatch.setattr(core, "LOCK_TIMEOUT", 0.1)
+    # A second handle counts as another process
+    with (
+        core._only_server(),
+        pytest.raises(RuntimeError, match="Another AI client"),
+        core._only_server(),
+    ):
+        pass
+    with core._only_server():
+        pass
+
+
+def test_prompts_name_only_tools_that_exist():
+    prompts = asyncio.run(server.mcp.list_prompts())
+    assert len(prompts) == 4
+    text = core.INSTRUCTIONS
+    for prompt in prompts:
+        text += asyncio.run(prompt.render({})).messages[0].content.text
+    assert set(re.findall(r"fl_\w+", text)) <= set(TOOLS)

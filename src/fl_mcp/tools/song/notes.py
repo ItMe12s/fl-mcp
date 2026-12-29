@@ -34,7 +34,7 @@ def _write(channel: int, pattern: int | None, notes: list[dict], replace: bool) 
     return _change(channel, pattern, lambda p, n: flp_notes.write(p, n, channel, notes, replace))
 
 
-@tool
+@tool(reads=True)
 def fl_get_notes(channel: int, pattern: int | None = None) -> dict:
     """Read the notes of a channel in a pattern. Fails while there are unsaved changes.
 
@@ -57,7 +57,7 @@ def fl_get_notes(channel: int, pattern: int | None = None) -> dict:
     }
 
 
-@tool
+@tool(destroys=True)
 def fl_write_notes(
     channel: int, notes: list[dict], pattern: int | None = None, replace: bool = False
 ) -> dict:
@@ -77,7 +77,7 @@ def fl_write_notes(
     return _write(channel, pattern, notes, replace)
 
 
-@tool
+@tool(destroys=True)
 def fl_delete_notes(channel: int, notes: list[dict], pattern: int | None = None) -> dict:
     """Delete single notes. Reloads the project.
 
@@ -94,7 +94,7 @@ def fl_delete_notes(channel: int, notes: list[dict], pattern: int | None = None)
     return _change(channel, pattern, change)
 
 
-@tool
+@tool(destroys=True)
 def fl_write_chords(
     channel: int,
     key: str,
@@ -158,7 +158,7 @@ def fl_humanize(
     return _change(channel, pattern, change)
 
 
-@tool
+@tool(destroys=True)
 def fl_import_midi(
     path: str, channels: dict[str, int] | None = None, pattern: int | None = None,
     replace: bool = False,
@@ -199,7 +199,7 @@ def fl_import_midi(
     return edit_open_project(run)
 
 
-@tool
+@tool(destroys=True)
 def fl_export_midi(
     path: str, pattern: int | None = None, channels: list[int] | None = None,
     overwrite: bool = False,

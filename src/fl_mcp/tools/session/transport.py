@@ -96,7 +96,7 @@ def fl_transport(
     return state or _state()
 
 
-@tool
+@tool(reads=True)
 def fl_overview() -> dict:
     """The whole project: transport, patterns, channels, changed playlist tracks, markers and
     used mixer tracks."""

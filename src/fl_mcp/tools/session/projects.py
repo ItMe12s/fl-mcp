@@ -9,7 +9,7 @@ from fl_mcp.live import app, project
 from fl_mcp.live.link import close, command, wait_for
 
 
-@tool
+@tool(reads=True)
 def fl_status() -> dict:
     """Whether FL Studio runs and answers, the open project, unsaved changes, undo and dialogs.
 
@@ -70,7 +70,7 @@ def fl_start(path: str | None = None) -> dict:
     return fl_status()
 
 
-@tool
+@tool(destroys=True)
 def fl_close(unsaved: Literal["save", "discard"] | None = None) -> dict:
     """Close FL Studio. Refuses while there are unsaved changes, unless told what to do.
 
@@ -104,7 +104,7 @@ def fl_save_project(path: str | None = None) -> dict:
     return {"path": str(project.save_as(path) if path else project.save_project())}
 
 
-@tool
+@tool(destroys=True)
 def fl_restore_backup(backup: str | None = None) -> dict:
     """List the open project's backups, or go back to one. Reloads the project.
 

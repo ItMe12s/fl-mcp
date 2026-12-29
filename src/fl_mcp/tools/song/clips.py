@@ -50,7 +50,7 @@ class Point(TypedDict):
     shape: NotRequired[int]
 
 
-@tool
+@tool(reads=True)
 def fl_get_clips(arrangement: int | None = None) -> dict:
     """List the clips on the playlist, the patterns and the arrangements. Fails while there
     are unsaved changes.
@@ -207,7 +207,7 @@ def fl_add_automation(
     return edit_open_project(change)
 
 
-@tool
+@tool(reads=True)
 def fl_get_automation(channel: int | None = None) -> dict:
     """Read automation clips with their points. Fails while there are unsaved changes.
 
@@ -230,7 +230,7 @@ def fl_get_automation(channel: int | None = None) -> dict:
     ]}
 
 
-@tool
+@tool(destroys=True)
 def fl_set_automation(channel: int, points: list[Point]) -> dict:
     """Replace the points of an automation clip. Reloads the project. The clip keeps its length.
 
@@ -277,7 +277,7 @@ def fl_set_arrangement(
     return edit_open_project(change)
 
 
-@tool
+@tool(destroys=True)
 def fl_delete(
     clips: list[str] | None = None,
     patterns: list[int] | None = None,

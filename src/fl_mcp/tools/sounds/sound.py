@@ -17,7 +17,7 @@ def _report(project: FlpProject, channel: int) -> dict:
     return {"channel": channel, **sound}
 
 
-@tool
+@tool(reads=True)
 def fl_get_sound(channel: int) -> dict:
     """Read a channel's envelopes and LFOs in use, filter, echo, arpeggiator and sample settings.
     Fails while there are unsaved changes. A plugin's own sound is in fl_get_plugin.

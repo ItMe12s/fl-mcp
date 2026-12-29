@@ -28,7 +28,7 @@ class TimeSignature(TypedDict):
     denominator: int
 
 
-@tool
+@tool(reads=True)
 def fl_get_playlist() -> dict:
     """Time markers in order (FL does not tell their positions), the track count, and the tracks
     that were named, colored, muted or soloed. If unlisted_muted is true, the others are muted.

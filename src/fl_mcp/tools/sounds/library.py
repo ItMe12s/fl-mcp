@@ -15,7 +15,7 @@ from fl_mcp.live.project import edit_open_project
 LOAD_TIMEOUT = 30.0
 
 
-@tool
+@tool(reads=True)
 def fl_find(
     kind: Literal["instrument", "effect", "preset", "effect_preset", "sample"],
     query: str = "",

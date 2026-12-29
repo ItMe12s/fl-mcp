@@ -42,13 +42,13 @@ def fl_load_effect(track: int, name: str) -> dict:
     return {"track": track, **loaded[0]}
 
 
-@tool
+@tool(reads=True)
 def fl_list_plugins() -> dict:
     """List every loaded instrument and effect with its target for the other plugin tools."""
     return {"plugins": command("plugins.list", timeout=10)}
 
 
-@tool
+@tool(reads=True)
 def fl_get_plugin(target: str, query: str = "", limit: int = 64, start: int = 0) -> dict:
     """Get a plugin's preset and its named parameters, values from 0 to 1.
 
