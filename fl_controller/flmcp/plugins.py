@@ -138,12 +138,14 @@ def set_parameters(target, parameters):
 
 @handler("plugins.preset")
 def preset(target, steps=0):
-    """Step through the presets. The name may change only after this callback returns."""
+    """Step through the presets. Returns the preset as it was before: the name may change only
+    after this callback returns."""
     index, slot = _locate(target)
-    step = plugins.nextPreset if steps > 0 else plugins.prevPreset
-    for _ in range(abs(steps)):
-        step(index, slot, True)
-    return {
+    before = {
         "preset": plugins.getName(index, slot, midi.FPN_Preset, midi.GPN_GetCurrentPreset, True),
         "preset_count": plugins.getPresetCount(index, slot, True),
     }
+    step = plugins.nextPreset if steps > 0 else plugins.prevPreset
+    for _ in range(abs(steps)):
+        step(index, slot, True)
+    return before

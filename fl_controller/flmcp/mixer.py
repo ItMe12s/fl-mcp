@@ -82,6 +82,14 @@ def _other_tracks(track):
     return (other for other in range(mixer.trackCount() - 1) if other != track)
 
 
+def _sends(track):
+    return [
+        _route(track, dst, dst)
+        for dst in _other_tracks(track)
+        if mixer.getRouteSendActive(track, dst)
+    ]
+
+
 def _summary(track):
     volume = mixer.getTrackVolume(track)
     return {
@@ -94,6 +102,22 @@ def _summary(track):
         "mute": bool(mixer.isTrackMuted(track)),
         "solo": bool(mixer.isTrackSolo(track)),
     }
+
+
+@handler("mixer.effects")
+def effects(track):
+    """The loaded slots, without the rest of mixer.track."""
+    check_track(track)
+    return [
+        {"slot": slot, "name": name, **slot_state(track, slot)}
+        for slot, name in _slot_names(track).items()
+    ]
+
+
+@handler("mixer.sends")
+def sends(track):
+    check_track(track)
+    return {"name": mixer.getTrackName(track), "sends_to": _sends(track)}
 
 
 @handler("mixer.track")
@@ -121,15 +145,8 @@ def track_info(track):
         "reverse_polarity": bool(mixer.isTrackRevPolarity(track)),
         "swap_channels": bool(mixer.isTrackSwapChannels(track)),
         "slots_enabled": bool(mixer.isTrackSlotsEnabled(track)),
-        "effects": [
-            {"slot": slot, "name": name, **slot_state(track, slot)}
-            for slot, name in _slot_names(track).items()
-        ],
-        "sends_to": [
-            _route(track, dst, dst)
-            for dst in _other_tracks(track)
-            if mixer.getRouteSendActive(track, dst)
-        ],
+        "effects": effects(track),
+        "sends_to": _sends(track),
         "receives_from": [
             _route(src, track, src)
             for src in _other_tracks(track)
@@ -236,7 +253,7 @@ def load(track, preset_path):
 
 @handler("mixer.set_slot")
 def set_slot(track, slot, mix=None, enabled=None, show_editor=None):
-    # FL applies slot changes after this callback returns: read back with mixer.track
+    # FL applies slot changes after this callback returns: read back with mixer.effects
     _check_loaded(track, slot)
     if mix is not None:
         if hasattr(mixer, "setPluginMixLevel"):  # API 37+
@@ -280,13 +297,13 @@ def route(source, target, enabled=True, level=None, only=False):
 
 @handler("mixer.peaks")
 def peaks(track=None):
+    """[track, name, peak] of the given track, or of the master and every track with signal."""
     if track is not None:
         check_track(track)
-    tracks = range(mixer.trackCount() - 1) if track is None else [track]
-    return {
-        "playing": bool(transport.isPlaying()),
-        "peaks": [
-            [t, mixer.getTrackName(t), max(mixer.getTrackPeaks(t, 0), mixer.getTrackPeaks(t, 1))]
-            for t in tracks
-        ],
-    }
+    found = []
+    for t in range(mixer.trackCount() - 1) if track is None else [track]:
+        peak = max(mixer.getTrackPeaks(t, 0), mixer.getTrackPeaks(t, 1))
+        # This is polled: names are only asked for where they are used
+        if track is not None or t == 0 or peak > 0.0001:
+            found.append([t, mixer.getTrackName(t), peak])
+    return {"playing": bool(transport.isPlaying()), "peaks": found}

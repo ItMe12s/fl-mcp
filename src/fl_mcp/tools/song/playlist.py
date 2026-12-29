@@ -33,7 +33,7 @@ def fl_get_playlist() -> dict:
     """Time markers in order (FL does not tell their positions), the track count, and the tracks
     that were named, colored, muted or soloed. If unlisted_muted is true, the others are muted.
     The clips, and the markers' positions, are in fl_get_clips."""
-    return {**command("playlist.tracks"), "markers": command("playlist.markers")}
+    return command("playlist.all")
 
 
 @tool
@@ -164,8 +164,9 @@ def fl_add_markers(markers: list[dict]) -> dict:
     if len({round(cue["beat"], 2) for cue in cues}) < len(cues):
         raise ValueError("Two markers are at the same position")
 
+    after = _marker_names()
     for done, cue in enumerate(cues):
-        before = _marker_names()
+        before = after
         command("playlist.add_marker", name=cue["name"], beat=cue["beat"])
         after = wait_for(_marker_names, lambda names, old=before: names != old)
         if len(after) < len(before):
@@ -178,7 +179,7 @@ def fl_add_markers(markers: list[dict]) -> dict:
             )
         if after == before:
             raise RuntimeError(f"FL did not add the marker '{cue['name']}'. Added {done} before it")
-    return {"added": cues, "markers": _marker_names()}
+    return {"added": cues, "markers": after}
 
 
 def _move(**params) -> dict:

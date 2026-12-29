@@ -33,7 +33,7 @@ def fl_load_effect(track: int, name: str) -> dict:
     before = command("mixer.load", track=track, preset_path=path, timeout=30)
 
     def new_effects() -> list:
-        effects = command("mixer.track", track=track, timeout=30)["effects"]
+        effects = command("mixer.effects", track=track, timeout=30)
         return [e for e in effects if e["name"] and before.get(str(e["slot"])) != e["name"]]
 
     loaded = wait_for(new_effects, bool, timeout=10)
@@ -108,8 +108,7 @@ def fl_step_preset(target: str, steps: int = 1) -> dict:
     """
     if not 1 <= abs(steps) <= 100:
         raise ValueError("steps must be -100 to 100 and not 0")
-    before = command("plugins.preset", target=target)["preset"]
-    command("plugins.preset", target=target, steps=steps, timeout=15)
+    before = command("plugins.preset", target=target, steps=steps, timeout=15)["preset"]
     # A plugin with one preset keeps its name, so an unchanged one is not an error
     wait_for(
         lambda: command("plugins.preset", target=target),

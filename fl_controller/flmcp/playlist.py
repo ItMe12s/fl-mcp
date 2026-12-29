@@ -4,7 +4,7 @@ import arrangement
 import general
 import playlist
 
-from flmcp.channels import hex_color, rgb
+from flmcp.colors import hex_color, rgb
 from flmcp.registry import handler
 from flmcp.session import select_time, time_selection
 
@@ -71,6 +71,11 @@ def markers():
     while len(found) < 500 and (name := arrangement.getMarkerName(len(found))):
         found.append({"index": len(found), "name": name})
     return found
+
+
+@handler("playlist.all")
+def tracks_and_markers():
+    return {**tracks(), "markers": markers()}
 
 
 @handler("playlist.add_marker")

@@ -44,11 +44,11 @@ def run_fl(folder: Path, formats: list[str], out: Path, timeout: float) -> None:
 
 def _solo(project_file: FlpProject, wanted: set[int]) -> None:
     """Switch off every other channel that makes sound; mixer and automation stay."""
-    for index, (start, end) in project_file.channel_blocks().items():
-        kind = project_file.channels()[index]["type"]
-        if index in wanted or kind in (ev.TYPE_AUTOMATION, ev.TYPE_LAYER):
+    blocks = project_file.channel_blocks()
+    for index, channel in project_file.channels().items():
+        if index in wanted or channel["type"] in (ev.TYPE_AUTOMATION, ev.TYPE_LAYER):
             continue
-        k = project_file.find(ev.CHANNEL_ENABLED, start, end)
+        k = project_file.find(ev.CHANNEL_ENABLED, *blocks[index])
         if k is None:
             raise RuntimeError(f"Channel {index} cannot be switched off")
         project_file.events[k] = (ev.CHANNEL_ENABLED, b"\0")

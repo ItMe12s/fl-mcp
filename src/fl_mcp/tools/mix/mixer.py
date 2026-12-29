@@ -176,8 +176,8 @@ def fl_get_peaks(track: int | None = None, seconds: float = 1.0) -> dict:
                 "db": 20 * math.log10(peak) if peak > 0 else None,
                 "clipping": peak > 1,
             }
-            for number, (name, peak) in held.items()
-            if track is not None or number == 0 or peak > 0.0001
+            # A track enters when it first has signal, not in the mixer's order
+            for number, (name, peak) in sorted(held.items())
         ]
     }
 
@@ -213,7 +213,7 @@ def fl_set_effect(
     )
 
     def read() -> dict:
-        effects = command("mixer.track", track=track)["effects"]
+        effects = command("mixer.effects", track=track)
         return next(effect for effect in effects if effect["slot"] == slot)
 
     def done(effect: dict) -> bool:
@@ -267,7 +267,7 @@ def fl_route_track(
             and (not only or set(sends) == {target})
         )
 
-    info = wait_for(lambda: command("mixer.track", track=source), done)
+    info = wait_for(lambda: command("mixer.sends", track=source), done)
     if not done(info):
         raise RuntimeError(f"FL Studio did not apply the route, sends are now {info['sends_to']}")
-    return {"source": source, "name": info["name"], "sends_to": info["sends_to"]}
+    return {"source": source, **info}
