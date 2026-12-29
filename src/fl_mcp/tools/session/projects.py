@@ -120,10 +120,12 @@ def fl_restore_backup(backup: str | None = None) -> dict:
     """
     if backup:
         return {"path": str(project.restore(Path(backup))), "restored": backup}
-    return {"backups": [
-        {"path": str(copy), "saved": f"{datetime.fromtimestamp(copy.stat().st_mtime):%F %T}"}
-        for copy in project.backups(project.locate())
-    ]}
+    return {
+        "backups": [
+            {"path": str(copy), "saved": f"{datetime.fromtimestamp(copy.stat().st_mtime):%F %T}"}
+            for copy in project.backups(project.locate())
+        ]
+    }
 
 
 @tool
@@ -150,7 +152,8 @@ def fl_history(
             before = command("session.state")["undo"]
             command("session.undo", redo=action == "redo")
             after = wait_for(
-                lambda: command("session.state")["undo"], lambda now, before=before: now != before,
+                lambda: command("session.state")["undo"],
+                lambda now, before=before: now != before,
                 timeout=0.5,
             )
             if after == before:

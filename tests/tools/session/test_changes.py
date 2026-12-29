@@ -51,7 +51,10 @@ def test_the_snapshot_leaves_out_an_untouched_current_pattern(fl):
 
 def test_focus(fl, monkeypatch):
     assert command("overview.focus") == {
-        "channel": None, "pattern": 2, "mixer_track": 3, "window": "Playlist"
+        "channel": None,
+        "pattern": 2,
+        "mixer_track": 3,
+        "window": "Playlist",
     }
     monkeypatch.setattr(channels, "selectedChannel", lambda *_, **__: 4)
     assert command("overview.focus")["channel"] == 4

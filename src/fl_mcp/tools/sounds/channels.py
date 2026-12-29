@@ -32,10 +32,18 @@ def fl_get_channels(channel: int | None = None) -> list | dict:
 
 @tool
 def fl_set_channel(
-    channel: int, name: str | None = None, color: str | None = None, volume: float | None = None,
-    pan: float | None = None, mute: bool | None = None, solo: bool | None = None,
-    mixer_track: int | None = None, pitch_cents: int | None = None, pitch_range: int | None = None,
-    select: bool | None = None, show_editor: bool | None = None,
+    channel: int,
+    name: str | None = None,
+    color: str | None = None,
+    volume: float | None = None,
+    pan: float | None = None,
+    mute: bool | None = None,
+    solo: bool | None = None,
+    mixer_track: int | None = None,
+    pitch_cents: int | None = None,
+    pitch_range: int | None = None,
+    select: bool | None = None,
+    show_editor: bool | None = None,
 ) -> dict:
     """Change a channel. Returns what was set.
 
@@ -54,9 +62,17 @@ def fl_set_channel(
         show_editor: Open or close its plugin window.
     """
     changes = {
-        "name": name, "color": color, "volume": volume, "pan": pan, "mute": mute, "solo": solo,
-        "mixer_track": mixer_track, "pitch_cents": pitch_cents, "pitch_range": pitch_range,
-        "select": select, "show_editor": show_editor,
+        "name": name,
+        "color": color,
+        "volume": volume,
+        "pan": pan,
+        "mute": mute,
+        "solo": solo,
+        "mixer_track": mixer_track,
+        "pitch_cents": pitch_cents,
+        "pitch_range": pitch_range,
+        "select": select,
+        "show_editor": show_editor,
     }
     if all(value is None for value in changes.values()):
         raise ValueError("Nothing to set")
@@ -84,8 +100,11 @@ def fl_set_channel(
         )
 
     info = wait_for(lambda: command("channels.list", channel=channel), done)
-    fields = ["selected" if key == "select" else key for key, value in changes.items()
-              if value is not None and key != "show_editor"]  # FL does not tell that one
+    fields = [
+        "selected" if key == "select" else key
+        for key, value in changes.items()
+        if value is not None and key != "show_editor"
+    ]  # FL does not tell that one
     return {"index": channel, "name": info["name"], **{key: info[key] for key in fields}}
 
 
@@ -125,7 +144,10 @@ def fl_get_steps(channel: int) -> dict:
 
 @tool
 def fl_set_steps(
-    channel: int, steps: list[int | dict] | None = None, every: int | None = None, offset: int = 0,
+    channel: int,
+    steps: list[int | dict] | None = None,
+    every: int | None = None,
+    offset: int = 0,
     swing: float | None = None,
 ) -> dict:
     """Write a channel's step row in the current pattern, replacing it.

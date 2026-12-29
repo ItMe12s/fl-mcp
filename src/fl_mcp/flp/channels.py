@@ -40,17 +40,24 @@ def audio_clip(project: FlpProject, path: str) -> int:
     for index, channel in project.channels().items():
         if channel["type"] == ev.TYPE_AUDIO and channel["sample"].lower() == path.lower():
             return index
-    return append(project, "sampler", {
-        ev.CHANNEL_TYPE: bytes([ev.TYPE_AUDIO]), ev.CHANNEL_NAME: project.encode(Path(path).stem),
-        ev.SAMPLE_PATH: project.encode(path),
-    })
+    return append(
+        project,
+        "sampler",
+        {
+            ev.CHANNEL_TYPE: bytes([ev.TYPE_AUDIO]),
+            ev.CHANNEL_NAME: project.encode(Path(path).stem),
+            ev.SAMPLE_PATH: project.encode(path),
+        },
+    )
 
 
 def add_layer(project: FlpProject, children: list[int], name: str | None = None) -> int:
     """A layer channel, which plays these channels together. Returns its index."""
-    index = append(project, "sampler", {
-        ev.CHANNEL_TYPE: bytes([ev.TYPE_LAYER]), ev.CHANNEL_NAME: project.encode(name or "Layer")
-    })
+    index = append(
+        project,
+        "sampler",
+        {ev.CHANNEL_TYPE: bytes([ev.TYPE_LAYER]), ev.CHANNEL_NAME: project.encode(name or "Layer")},
+    )
     start, end = project.channel_block(index)
     # No layer in FL's demos has event 132, every sampler has
     project.events[start:end] = [e for e in project.events[start:end] if e[0] != 132]
@@ -62,9 +69,9 @@ def layers(project: FlpProject) -> dict[int, list[int]]:
     """Layer channel to the channels it plays."""
     blocks = project.channel_blocks()
     return {
-        index: [number(p) for i, p in project.events[slice(*blocks[index])]
-                if i == ev.LAYER_CHILD]
-        for index, channel in project.channels().items() if channel["type"] == ev.TYPE_LAYER
+        index: [number(p) for i, p in project.events[slice(*blocks[index])] if i == ev.LAYER_CHILD]
+        for index, channel in project.channels().items()
+        if channel["type"] == ev.TYPE_LAYER
     }
 
 
@@ -169,10 +176,13 @@ def clone(project: FlpProject, channel: int, name: str | None = None) -> int:
     """Copy a channel with all its settings, without its notes. Returns the copy's index."""
     start, end = project.channel_block(channel)
     name = name or project.channels()[channel]["name"] + " (2)"
-    return _insert(project, [
-        (i, project.encode(name) if i == ev.CHANNEL_NAME else payload)
-        for i, payload in project.events[start:end]
-    ])
+    return _insert(
+        project,
+        [
+            (i, project.encode(name) if i == ev.CHANNEL_NAME else payload)
+            for i, payload in project.events[start:end]
+        ],
+    )
 
 
 def set_sample(project: FlpProject, channel: int, path: str) -> None:
@@ -287,8 +297,13 @@ def sampler_preset(path: str, name: str) -> bytes:
         return (value + "\0").encode("utf-16-le")
 
     events = [
-        (ev.VERSION, ".".join(map(str, version)).encode() + b"\0"), (28, b"\x03"),
-        (ev.CHANNEL_NEW, bytes(2)), (ev.CHANNEL_TYPE, b"\0"), (ev.CHANNEL_ENABLED, b"\x01"),
-        (20, b"\0"), (ev.SAMPLE_PATH, text(path)), (ev.CHANNEL_NAME, text(name)),
+        (ev.VERSION, ".".join(map(str, version)).encode() + b"\0"),
+        (28, b"\x03"),
+        (ev.CHANNEL_NEW, bytes(2)),
+        (ev.CHANNEL_TYPE, b"\0"),
+        (ev.CHANNEL_ENABLED, b"\x01"),
+        (20, b"\0"),
+        (ev.SAMPLE_PATH, text(path)),
+        (ev.CHANNEL_NAME, text(name)),
     ]
     return ev.to_file(events, version, struct.pack("<HHH", 0x20, 1, 96))

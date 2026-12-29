@@ -59,8 +59,22 @@ ARRANGEMENT_NAME = 241
 
 # Everything FL writes after a PATTERN_NEW, before and after the channels
 PATTERN_EVENTS = {
-    NOTES, PATTERN_CONTROLS, 160, 161, PATTERN_NAME, 150, 157, 158, 25, 26, 162, PATTERN_LENGTH,
-    52, 171, 252, 253,
+    NOTES,
+    PATTERN_CONTROLS,
+    160,
+    161,
+    PATTERN_NAME,
+    150,
+    157,
+    158,
+    25,
+    26,
+    162,
+    PATTERN_LENGTH,
+    52,
+    171,
+    252,
+    253,
     *MARKER_EVENTS,  # a time marker inside the pattern
 }
 
@@ -143,7 +157,14 @@ def serialize(events: list[Event], version: Version) -> bytes:
 
 def to_file(events: list[Event], version: Version, header: bytes, trailing: bytes = b"") -> bytes:
     body = serialize(events, version)
-    return b"".join((
-        b"FLhd", struct.pack("<I", len(header)), header,
-        b"FLdt", struct.pack("<I", len(body)), body, trailing,
-    ))
+    return b"".join(
+        (
+            b"FLhd",
+            struct.pack("<I", len(header)),
+            header,
+            b"FLdt",
+            struct.pack("<I", len(body)),
+            body,
+            trailing,
+        )
+    )

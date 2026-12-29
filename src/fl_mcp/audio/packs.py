@@ -13,8 +13,13 @@ TAKE_GAP, NAME_GAP = 0.06, 0.1  # least seconds of silence after a take, and bef
 
 
 def pack(
-    items: list[dict], target: str | Path, *, sample_rate: int = 48000, channels: int | None = None,
-    trim_db: float | None = SILENCE_DB, overwrite: bool = False,
+    items: list[dict],
+    target: str | Path,
+    *,
+    sample_rate: int = 48000,
+    channels: int | None = None,
+    trim_db: float | None = SILENCE_DB,
+    overwrite: bool = False,
 ) -> dict:
     """Put takes of one-shots into one file on a 0.05 s grid and write their map beside it.
 
@@ -56,7 +61,9 @@ def pack(
         slot = -(-(longest + round(TAKE_GAP * sample_rate)) // unit)
         placed += [((cursor + i * slot) * unit, take) for i, take in enumerate(takes)]
         sounds[item["name"]] = {
-            "from": cursor * 5 / 100, "slot": slot * 5 / 100, "takes": len(takes)
+            "from": cursor * 5 / 100,
+            "slot": slot * 5 / 100,
+            "takes": len(takes),
         }
         heard = (cursor + (len(takes) - 1) * slot) * unit + len(takes[-1]) // channels
         end = (cursor + len(takes) * slot) * unit

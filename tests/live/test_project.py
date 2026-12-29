@@ -42,8 +42,12 @@ class FakeFL:
         self.sent.append(action)
         if action == "session.state":
             self.playing -= 1
-            return {"unsaved_changes": self.unsaved, "recording": self.recording,
-                    "playing": self.playing >= 0, "undo": self.undo}
+            return {
+                "unsaved_changes": self.unsaved,
+                "recording": self.recording,
+                "playing": self.playing >= 0,
+                "undo": self.undo,
+            }
         if action == "channels.names":
             return ["Kick"]
         if action == "session.save":
@@ -90,16 +94,23 @@ def fl(monkeypatch, tmp_path):
     monkeypatch.setattr(app, "hand_over", fake.hand_over)
     monkeypatch.setattr(app, "fl_processes", lambda: fake.processes)
     monkeypatch.setattr(app, "open_dialog", lambda: fake.dialog)
-    monkeypatch.setattr(app, "main_window", lambda found=None: Window(
-        1, 10, app.MAIN_CLASS, fake.title, True))
+    monkeypatch.setattr(
+        app, "main_window", lambda found=None: Window(1, 10, app.MAIN_CLASS, fake.title, True)
+    )
     monkeypatch.setattr(project, "_remembered", None)
     monkeypatch.setattr(project, "_confirmed", None)
     monkeypatch.setattr(project, "_memory_file", lambda: tmp_path / "mcp_project.txt")
     monkeypatch.setattr(project, "recent_projects", lambda: [path])
     monkeypatch.setattr(project, "settings_dir", lambda: tmp_path / "FL Studio" / "Settings")
-    for name, value in (("POLL", 0.002), ("LOAD_POLL", 0.002), ("SETTLE", 0.004),
-                        ("CHANGED_GRACE", 0.05), ("SAVE_TIMEOUT", 0.25), ("LOAD_TIMEOUT", 0.25),
-                        ("DIALOG_GRACE", 0.01)):
+    for name, value in (
+        ("POLL", 0.002),
+        ("LOAD_POLL", 0.002),
+        ("SETTLE", 0.004),
+        ("CHANGED_GRACE", 0.05),
+        ("SAVE_TIMEOUT", 0.25),
+        ("LOAD_TIMEOUT", 0.25),
+        ("DIALOG_GRACE", 0.01),
+    ):
         monkeypatch.setattr(project, name, value)
     monkeypatch.setattr(app, "PLAY_WAIT", 0.05)
     monkeypatch.setattr(app, "PLAY_POLL", 0.002)
@@ -147,8 +158,10 @@ def test_save_fails_when_the_file_does_not_change(fl, tmp_path):
 @pytest.mark.parametrize(
     ("change", "message"),
     [
-        ({"title": "FL Studio 2026"}, "never saved"), ({"processes": {}}, "not running"),
-        ({"processes": {10: "", 11: ""}}, "More than one"), ({"dialog": "Confirm"}, "dialog"),
+        ({"title": "FL Studio 2026"}, "never saved"),
+        ({"processes": {}}, "not running"),
+        ({"processes": {10: "", 11: ""}}, "More than one"),
+        ({"dialog": "Confirm"}, "dialog"),
         ({"recording": True}, "recording"),
     ],
 )
@@ -350,15 +363,20 @@ def test_a_playing_song_is_left_alone(fl, monkeypatch, tmp_path, action):
     [old] = old_backups(fl.path.parent / "Backup", "song", 1)
     original = fl.path.read_bytes()
     posted = []
-    monkeypatch.setattr(app, "user32", type("User32", (), {
-        "PostMessageW": lambda self, *args: posted.append(args)})())
+    monkeypatch.setattr(
+        app,
+        "user32",
+        type("User32", (), {"PostMessageW": lambda self, *args: posted.append(args)})(),
+    )
     fl.playing, fl.unsaved = FOREVER, action in ("edit", "restore", "save_as")
     new = tmp_path / "new.flp"
     calls = {
         "edit": lambda: project.edit_open_project(rename_channel),
-        "restore": lambda: project.restore(old), "open": lambda: project.open_project(fl.path),
+        "restore": lambda: project.restore(old),
+        "open": lambda: project.open_project(fl.path),
         "new": lambda: project.new_project(new, template=fl.path),
-        "save_as": lambda: project.save_as(new), "close": lambda: app.close_fl(),
+        "save_as": lambda: project.save_as(new),
+        "close": lambda: app.close_fl(),
     }
     with pytest.raises(RuntimeError, match="composer is listening.*fl_transport.*started"):
         calls[action]()
@@ -453,7 +471,8 @@ def test_the_oldest_backup_survives_until_restored_over_unsaved_work(fl):
     [
         ("t1.flp - FL Studio 2026", "t1.flp"),
         ("my song - v2.flp - FL Studio 2026", "my song - v2.flp"),
-        ("*t1.flp - FL Studio 2026", "t1.flp"), ("t1.flp* - FL Studio 2026", "t1.flp"),
+        ("*t1.flp - FL Studio 2026", "t1.flp"),
+        ("t1.flp* - FL Studio 2026", "t1.flp"),
         ("FL Studio 2026", None),
     ],
 )
@@ -486,8 +505,15 @@ def program(monkeypatch, tmp_path):
     monkeypatch.setattr(app, "fl_processes", lambda: state["processes"])
     monkeypatch.setattr(app, "open_dialog", lambda: state["dialog"])
     monkeypatch.setattr(app, "main_window", lambda found=None: MAIN)
-    monkeypatch.setattr(app, "command", lambda action, **_: {
-        "recording": state["recording"], "unsaved_changes": state["unsaved"], "playing": False})
+    monkeypatch.setattr(
+        app,
+        "command",
+        lambda action, **_: {
+            "recording": state["recording"],
+            "unsaved_changes": state["unsaved"],
+            "playing": False,
+        },
+    )
     monkeypatch.setattr(app, "find_fl_exe", lambda: tmp_path / "FL64.exe")
     monkeypatch.setattr(app.subprocess, "Popen", Helper)
     for name in ("song.flp", "lead.fst"):
@@ -498,8 +524,10 @@ def program(monkeypatch, tmp_path):
 @pytest.mark.parametrize(
     ("key", "value", "message"),
     [
-        ("processes", {}, "not running"), ("processes", {10: "", 11: ""}, "More than one"),
-        ("dialog", "Confirm", "dialog"), ("recording", True, "recording"),
+        ("processes", {}, "not running"),
+        ("processes", {10: "", 11: ""}, "More than one"),
+        ("dialog", "Confirm", "dialog"),
+        ("recording", True, "recording"),
         ("unsaved", True, "unsaved"),
     ],
 )
@@ -522,8 +550,11 @@ def test_close_refuses_unsaved_work(program, monkeypatch):
     state, _, _ = program
     state["unsaved"] = True
     posted = []
-    monkeypatch.setattr(app, "user32", type("User32", (), {
-        "PostMessageW": lambda self, *args: posted.append(args)})())
+    monkeypatch.setattr(
+        app,
+        "user32",
+        type("User32", (), {"PostMessageW": lambda self, *args: posted.append(args)})(),
+    )
     with pytest.raises(RuntimeError, match="unsaved"):
         app.close_fl()
     assert posted == []
@@ -604,9 +635,14 @@ def song(tmp_path):
     put(4, ev.CHANNEL_TYPE, bytes([ev.TYPE_LAYER]))
     automation.create(found, 0, [{"beat": 0, "value": 0}], "Volume")
     playlist.add(found, [{"pattern": 1, "track": 1, "start_beat": 0}])
-    channels.append(found, "sampler", {
-        ev.CHANNEL_NAME: found.encode("Last"), ev.CHANNEL_TARGET: b"\x01\0",
-    })
+    channels.append(
+        found,
+        "sampler",
+        {
+            ev.CHANNEL_NAME: found.encode("Last"),
+            ev.CHANNEL_TARGET: b"\x01\0",
+        },
+    )
     path = tmp_path / "song.flp"
     found.save(path)
     return path
@@ -648,7 +684,8 @@ def test_channel_stems_leave_one_sound_on(song):
 def test_mixer_stems_group_by_track(song):
     made = render.variants(song, "mixer_tracks", None)
     assert [enabled(copy)[:2] for copy in made.values()] == [
-        ["Kick", "Snare"], ['Ba/ss: "1"', "Layer"]
+        ["Kick", "Snare"],
+        ['Ba/ss: "1"', "Layer"],
     ]
     assert list(made) == ["song - 01 Kick + Snare + Last", "song - 02 Ba_ss_ _1_"]
 
@@ -681,8 +718,9 @@ def test_a_stuck_render_is_killed(monkeypatch, tmp_path, classes, timeout, messa
     monkeypatch.setattr(app, "find_fl_exe", lambda: tmp_path / "FL64.exe")
     monkeypatch.setattr(render.subprocess, "Popen", lambda *a, **k: process)
     monkeypatch.setattr(render.time, "sleep", lambda s: None)
-    monkeypatch.setattr(app, "list_windows", lambda pids: [
-        Window(1, 5, cls, "", True) for cls in classes])
+    monkeypatch.setattr(
+        app, "list_windows", lambda pids: [Window(1, 5, cls, "", True) for cls in classes]
+    )
     with pytest.raises(RuntimeError, match=message):
         render.run_fl(tmp_path, ["wav"], tmp_path, timeout)
     assert process.killed
@@ -761,8 +799,9 @@ def test_render_of_a_closed_fl_needs_the_path(rendering, tmp_path):
     fl.processes = {}
     with pytest.raises(ValueError, match="project_path"):
         render.fl_render()
-    result = render.fl_render(project_path=str(fl.path), folder=str(tmp_path / "out"),
-                              what="patterns", analyze=False)
+    result = render.fl_render(
+        project_path=str(fl.path), folder=str(tmp_path / "out"), what="patterns", analyze=False
+    )
     assert calls == [["song - 01 Drums.flp"]]
     assert result["files"] == [{"path": str(tmp_path / "out" / "song - 01 Drums.wav")}]
 

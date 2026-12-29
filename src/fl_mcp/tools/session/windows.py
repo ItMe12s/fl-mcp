@@ -9,8 +9,13 @@ from fl_mcp.core import tool
 from fl_mcp.live import app, ui
 from fl_mcp.live.link import command
 
-FL_WINDOWS = {"mixer": "Mixer", "channel_rack": "Channel rack", "playlist": "Playlist",
-              "piano_roll": "Piano roll", "browser": "Browser"}
+FL_WINDOWS = {
+    "mixer": "Mixer",
+    "channel_rack": "Channel rack",
+    "playlist": "Playlist",
+    "piano_roll": "Piano roll",
+    "browser": "Browser",
+}
 
 
 def _open(window: str) -> ui.Form:
@@ -71,8 +76,13 @@ def fl_look(window: str | None = None, region: list[int] | None = None) -> list:
 
 @tool(destroys=True)
 def fl_click(
-    window: str, x: float, y: float, button: Literal["left", "right"] = "left",
-    double: bool = False, drag_to: list[list[float]] | None = None, scroll: int | None = None,
+    window: str,
+    x: float,
+    y: float,
+    button: Literal["left", "right"] = "left",
+    double: bool = False,
+    drag_to: list[list[float]] | None = None,
+    scroll: int | None = None,
     modifiers: list[Literal["shift", "ctrl", "alt"]] | None = None,
 ) -> list:
     """Click, drag or turn the wheel in a window. Returns a new picture of it, or of the menu or
@@ -110,7 +120,9 @@ def fl_click(
 
 @tool(destroys=True)
 def fl_press(
-    keys: list[str] | None = None, text: str | None = None, window: str | None = None,
+    keys: list[str] | None = None,
+    text: str | None = None,
+    window: str | None = None,
     modifiers: list[Literal["shift", "ctrl", "alt"]] | None = None,
 ) -> list:
     """Press keys or type text in FL Studio. Returns a picture of the result.

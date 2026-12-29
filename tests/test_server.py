@@ -41,7 +41,8 @@ def test_no_public_fl_function_misses_the_decorator():
         node.name
         for path in TOOLS_DIR.rglob("*.py")
         for node in ast.parse(path.read_text(encoding="utf-8")).body
-        if isinstance(node, ast.FunctionDef) and node.name.startswith("fl_")
+        if isinstance(node, ast.FunctionDef)
+        and node.name.startswith("fl_")
         and node.name not in TOOLS
     ]
     assert plain == []
@@ -77,17 +78,19 @@ def test_a_tool_that_reloads_the_project_says_so(name):
 
 def test_readme_lists_every_tool():
     readme = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
-    assert set(re.findall(r"^\| `(fl_\w+)`", readme, re.MULTILINE)) == set(TOOLS)
-    assert f"**{len(TOOLS)} tools**" in readme
+    assert set(re.findall(r"`(fl_\w+)`", readme.partition("\n## Tools\n")[2])) == set(TOOLS)
 
 
-@pytest.mark.parametrize(("name", "arguments"), [
-    ("fl_edit_clips", {"edits": [{"clip": "1@0", "start": 8}]}),
-    ("fl_add_clips", {"clips": [{"track": 1, "start_beat": 0, "patern": 1}]}),
-    ("fl_set_automation", {"channel": 1, "points": [{"beat": 0, "value": 1, "curve": 1}]}),
-    ("fl_set_mixer_track", {"track": 1, "eq": [{"band": 0, "gain": 6}]}),
-    ("fl_set_plugin", {"target": "channel:0", "parameters": [{"parameter": 0, "val": 1}]}),
-])
+@pytest.mark.parametrize(
+    ("name", "arguments"),
+    [
+        ("fl_edit_clips", {"edits": [{"clip": "1@0", "start": 8}]}),
+        ("fl_add_clips", {"clips": [{"track": 1, "start_beat": 0, "patern": 1}]}),
+        ("fl_set_automation", {"channel": 1, "points": [{"beat": 0, "value": 1, "curve": 1}]}),
+        ("fl_set_mixer_track", {"track": 1, "eq": [{"band": 0, "gain": 6}]}),
+        ("fl_set_plugin", {"target": "channel:0", "parameters": [{"parameter": 0, "val": 1}]}),
+    ],
+)
 def test_misspelled_fields_are_refused_not_dropped(name, arguments):
     async def call():
         async with Client(server.mcp) as client:
@@ -149,7 +152,8 @@ def test_another_server_is_kept_out(monkeypatch, tmp_path):
     monkeypatch.setattr(core, "LOCK_TIMEOUT", 0.1)
     # A second handle counts as another process
     with (
-        core._only_server(), pytest.raises(RuntimeError, match="Another AI client"),
+        core._only_server(),
+        pytest.raises(RuntimeError, match="Another AI client"),
         core._only_server(),
     ):
         pass

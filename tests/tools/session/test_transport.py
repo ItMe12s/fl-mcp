@@ -19,8 +19,14 @@ PPQ = 96
 def fl(monkeypatch):
     """A transport that applies changes only when the state is read again, as FL does."""
     s = {
-        "playing": False, "recording": False, "mode": 0, "ticks": 0, "tempo": 130000, "bar": 4,
-        "metronome": False, "speed": None,
+        "playing": False,
+        "recording": False,
+        "mode": 0,
+        "ticks": 0,
+        "tempo": 130000,
+        "bar": 4,
+        "metronome": False,
+        "speed": None,
     }
     late = []
 
@@ -62,9 +68,17 @@ def fl(monkeypatch):
 
 def test_no_arguments_only_reports(fl, bridge):
     assert fl_transport() == {
-        "playing": False, "recording": False, "mode": "pattern", "position_beats": 0,
-        "position_seconds": 1.5, "position_text": "2:01:00", "song_length_beats": 8,
-        "song_length_seconds": 4, "tempo": 130, "beats_per_bar": 4, "metronome": False,
+        "playing": False,
+        "recording": False,
+        "mode": "pattern",
+        "position_beats": 0,
+        "position_seconds": 1.5,
+        "position_text": "2:01:00",
+        "song_length_beats": 8,
+        "song_length_seconds": 4,
+        "tempo": 130,
+        "beats_per_bar": 4,
+        "metronome": False,
     }
     assert bridge == ["transport.state"]
 
@@ -102,8 +116,13 @@ def test_settings_and_position(fl):
 @pytest.mark.parametrize(
     "bad",
     [
-        {"tempo": 9}, {"tempo": 523}, {"speed": 5}, {"position_beats": -1}, {"time_signature": "4"},
-        {"time_signature": "17/4"}, {"time_signature": "4/3"},
+        {"tempo": 9},
+        {"tempo": 523},
+        {"speed": 5},
+        {"position_beats": -1},
+        {"time_signature": "4"},
+        {"time_signature": "17/4"},
+        {"time_signature": "4/3"},
     ],
 )
 def test_ranges_are_refused_before_fl(bridge, bad):
@@ -125,8 +144,13 @@ def test_overview_collects_every_area(fl, monkeypatch, bridge):
     assert bridge == ["overview.all"]
     assert overview["mixer"] == [{"track": 0}]
     assert overview["transport"] == {
-        "tempo": 130, "beats_per_bar": 4, "mode": "pattern", "position_beats": 0,
-        "song_length_beats": 8, "playing": False, "recording": False,
+        "tempo": 130,
+        "beats_per_bar": 4,
+        "mode": "pattern",
+        "position_beats": 0,
+        "song_length_beats": 8,
+        "playing": False,
+        "recording": False,
     }
     assert [p["index"] for p in overview["patterns"]] == [1]
     assert overview["channels"] == [] and overview["markers"] == []

@@ -22,24 +22,37 @@ def song(monkeypatch):
 
 def test_clips_are_listed_under_what_they_play(song):
     spec = {"pattern": 1, "track": 2, "start_beat": 0, "length_beats": 4}
-    clips.fl_add_clips([
-        spec, spec, {**spec, "start_beat": 8, "offset_beats": 2, "length_beats": 2},
-        {**spec, "track": 3, "start_beat": 16.5, "mute": True},
-    ])
+    clips.fl_add_clips(
+        [
+            spec,
+            spec,
+            {**spec, "start_beat": 8, "offset_beats": 2, "length_beats": 2},
+            {**spec, "track": 3, "start_beat": 16.5, "mute": True},
+        ]
+    )
     assert clips.fl_get_clips() == {
         "arrangement": 0,
-        "clips": [{"pattern": 1, "name": "Drums", "clips": {
-            "2@0": 4, "2@0#2": 4, "2@8": {"length_beats": 2, "offset_beats": 2},
-            "3@16.5": {"length_beats": 4, "mute": True},
-        }}],
+        "clips": [
+            {
+                "pattern": 1,
+                "name": "Drums",
+                "clips": {
+                    "2@0": 4,
+                    "2@0#2": 4,
+                    "2@8": {"length_beats": 2, "offset_beats": 2},
+                    "3@16.5": {"length_beats": 4, "mute": True},
+                },
+            }
+        ],
         "patterns": [{"pattern": 1, "name": "Drums", "length_beats": 8}],
     }
 
 
 def test_a_track_or_range_gives_only_those_clips(song):
     spec = {"pattern": 1, "length_beats": 4}
-    clips.fl_add_clips([{**spec, "track": track, "start_beat": start}
-                        for track in (1, 2) for start in (0, 4, 8)])
+    clips.fl_add_clips(
+        [{**spec, "track": track, "start_beat": start} for track in (1, 2) for start in (0, 4, 8)]
+    )
 
     def names(**ask):
         out = clips.fl_get_clips(**ask)
@@ -74,7 +87,8 @@ def test_rows_pass_the_server_and_a_bad_one_is_refused(song):
     async def call(points):
         async with Client(server.mcp) as client:
             return await client.call_tool(
-                "fl_add_automation", {"control": "tempo", "points": points, "track": 1},
+                "fl_add_automation",
+                {"control": "tempo", "points": points, "track": 1},
                 raise_on_error=False,
             )
 
@@ -86,8 +100,16 @@ def test_rows_pass_the_server_and_a_bad_one_is_refused(song):
 
 def test_a_long_playlist_comes_in_parts_that_skip_nothing(monkeypatch):
     found = [
-        {"clip": f"1@{n}", "track": 1, "start_beat": n // 2, "length_beats": 1, "mute": False,
-         "kind": "pattern", "pattern": 1, "name": "Arp"}
+        {
+            "clip": f"1@{n}",
+            "track": 1,
+            "start_beat": n // 2,
+            "length_beats": 1,
+            "mute": False,
+            "kind": "pattern",
+            "pattern": 1,
+            "name": "Arp",
+        }
         for n in reversed(range(12))
     ]
     monkeypatch.setattr(clips, "MOST_CLIPS", 5)

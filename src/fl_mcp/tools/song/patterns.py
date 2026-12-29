@@ -17,8 +17,12 @@ def _copy(pattern: int) -> int:
 
 @tool
 def fl_set_pattern(
-    pattern: int | None = None, name: str | None = None, color: str | None = None,
-    length_steps: int | None = None, select: bool = True, copy_of: int | None = None,
+    pattern: int | None = None,
+    name: str | None = None,
+    color: str | None = None,
+    length_steps: int | None = None,
+    select: bool = True,
+    copy_of: int | None = None,
 ) -> dict:
     """Change a pattern, start a new one, or copy one. Returns what was set.
 
@@ -40,7 +44,11 @@ def fl_set_pattern(
             raise ValueError("copy_of makes and selects its own pattern")
         pattern = _copy(copy_of)
     index = command(
-        "patterns.set", pattern=pattern, name=name, color=color, length_steps=length_steps,
+        "patterns.set",
+        pattern=pattern,
+        name=name,
+        color=color,
+        length_steps=length_steps,
         select=select,
     )
     info = wait_for(

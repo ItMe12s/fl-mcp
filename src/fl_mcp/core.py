@@ -145,5 +145,6 @@ def check_range(name: str, value: float | None, low: float, high: float) -> None
 
 def brief(item: dict, defaults: dict) -> dict:
     """The item without the fields that are at their default, which only cost the AI context."""
-    return {key: value for key, value in item.items()
-            if key not in defaults or value != defaults[key]}
+    return {
+        key: value for key, value in item.items() if key not in defaults or value != defaults[key]
+    }

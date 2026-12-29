@@ -54,8 +54,10 @@ def _unconfirmed(info: dict, asked: dict) -> list[str]:
 
 def listed(track: dict) -> dict:
     """A track as lists show it: the volume in dB only, nothing at its default."""
-    item = brief(track, {"volume_db": 0, "pan": 0, "mute": False, "solo": False,
-                         "effects": [], "channels": []})
+    item = brief(
+        track,
+        {"volume_db": 0, "pan": 0, "mute": False, "solo": False, "effects": [], "channels": []},
+    )
     item.pop("volume", None)
     if "effects" in item:
         item["effects"] = {str(effect["slot"]): effect["name"] for effect in item["effects"]}
@@ -85,11 +87,20 @@ def fl_get_mixer(track: int | None = None) -> dict:
 
 @tool
 def fl_set_mixer_track(
-    track: int, name: str | None = None, color: str | None = None, volume: float | None = None,
-    volume_db: float | None = None, pan: float | None = None, mute: bool | None = None,
-    solo: bool | None = None, armed: bool | None = None, stereo_separation: float | None = None,
-    eq: list[Band] | None = None, reverse_polarity: bool | None = None,
-    swap_channels: bool | None = None, slots_enabled: bool | None = None,
+    track: int,
+    name: str | None = None,
+    color: str | None = None,
+    volume: float | None = None,
+    volume_db: float | None = None,
+    pan: float | None = None,
+    mute: bool | None = None,
+    solo: bool | None = None,
+    armed: bool | None = None,
+    stereo_separation: float | None = None,
+    eq: list[Band] | None = None,
+    reverse_polarity: bool | None = None,
+    swap_channels: bool | None = None,
+    slots_enabled: bool | None = None,
     select: bool | None = None,
 ) -> dict:
     """Change a mixer track. Omitted fields stay. Returns what was set.
@@ -128,10 +139,19 @@ def fl_set_mixer_track(
         volume = _volume_from_db(volume_db)
 
     fields = {
-        "name": name, "color": color, "volume": volume, "pan": pan, "mute": mute, "solo": solo,
-        "armed": armed, "stereo_separation": stereo_separation, "eq": eq or None,
-        "reverse_polarity": reverse_polarity, "swap_channels": swap_channels,
-        "slots_enabled": slots_enabled, "select": select,
+        "name": name,
+        "color": color,
+        "volume": volume,
+        "pan": pan,
+        "mute": mute,
+        "solo": solo,
+        "armed": armed,
+        "stereo_separation": stereo_separation,
+        "eq": eq or None,
+        "reverse_polarity": reverse_polarity,
+        "swap_channels": swap_channels,
+        "slots_enabled": slots_enabled,
+        "select": select,
     }
     asked = {key: value for key, value in fields.items() if value is not None}
     if not asked:
@@ -179,7 +199,9 @@ def fl_get_peaks(track: int | None = None, seconds: float = 1.0) -> dict:
     return {
         "tracks": [
             {
-                "track": number, "name": name, "peak": round(peak, 4),
+                "track": number,
+                "name": name,
+                "peak": round(peak, 4),
                 "db": round(20 * math.log10(peak), 2) if peak > 0 else None,
                 **({"clipping": True} if peak > 1 else {}),
             }
@@ -191,7 +213,10 @@ def fl_get_peaks(track: int | None = None, seconds: float = 1.0) -> dict:
 
 @tool
 def fl_set_effect(
-    track: int, slot: int, mix: float | None = None, enabled: bool | None = None,
+    track: int,
+    slot: int,
+    mix: float | None = None,
+    enabled: bool | None = None,
     show_editor: bool | None = None,
 ) -> dict:
     """Change an effect slot: its Mix knob, its on/off switch or its plugin window.

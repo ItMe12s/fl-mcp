@@ -28,8 +28,11 @@ def _signature(text: str) -> tuple[int, int]:
 @tool
 def fl_transport(
     action: Literal["play", "pause", "stop", "record"] | None = None,
-    mode: Literal["song", "pattern"] | None = None, position_beats: float | None = None,
-    speed: float | None = None, tempo: float | None = None, time_signature: str | None = None,
+    mode: Literal["song", "pattern"] | None = None,
+    position_beats: float | None = None,
+    speed: float | None = None,
+    tempo: float | None = None,
+    time_signature: str | None = None,
     metronome: bool | None = None,
 ) -> dict:
     """Read and control playback. Returns the state now; with no arguments only that.
@@ -54,8 +57,13 @@ def fl_transport(
     state = None
     if any(value is not None for value in (mode, speed, tempo, numerator, metronome)):
         command(
-            "transport.set", mode=mode, speed=speed, tempo=tempo, numerator=numerator,
-            denominator=denominator, metronome=metronome,
+            "transport.set",
+            mode=mode,
+            speed=speed,
+            tempo=tempo,
+            numerator=numerator,
+            denominator=denominator,
+            metronome=metronome,
         )
         state = wait_for(
             _state,
@@ -95,11 +103,17 @@ def fl_overview() -> dict:
     used mixer tracks."""
     found = command("overview.all", timeout=10)  # FL reads every channel and track for it
     state = found["transport"]
-    orient = ("tempo", "beats_per_bar", "mode", "position_beats", "song_length_beats",
-              "playing", "recording")
+    orient = (
+        "tempo",
+        "beats_per_bar",
+        "mode",
+        "position_beats",
+        "song_length_beats",
+        "playing",
+        "recording",
+    )
     found["transport"] = {
-        key: round(state[key], 4) if isinstance(state[key], float) else state[key]
-        for key in orient
+        key: round(state[key], 4) if isinstance(state[key], float) else state[key] for key in orient
     }
     found["patterns"] = [brief(pattern, {"current": False}) for pattern in found["patterns"]]
     found["channels"] = [channels.listed(channel) for channel in found["channels"]]

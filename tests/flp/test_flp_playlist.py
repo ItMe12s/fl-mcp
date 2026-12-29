@@ -10,7 +10,8 @@ from tests.flp.test_flp import NEW_FILES, needs_fl
 from tests.flp_builder import PPQ, build, payload, project, reload
 
 POINTS = [
-    {"beat": 0, "value": 0.2}, {"beat": 2, "value": 1.0, "tension": -0.5},
+    {"beat": 0, "value": 0.2},
+    {"beat": 2, "value": 1.0, "tension": -0.5},
     {"beat": 6, "value": 0.0, "tension": 0.5},
 ]
 
@@ -26,18 +27,30 @@ def records(found: FlpProject) -> list[bytes]:
 @pytest.mark.parametrize(
     ("version", "size"),
     [
-        ("21.2.0.1", 60), ("24.1.2.1", 60), ("24.2.99.1", 80), ("25.2.0.1", 80),
-        ("26.1.4.1", 88), ("26.2.3.1", 88),
+        ("21.2.0.1", 60),
+        ("24.1.2.1", 60),
+        ("24.2.99.1", 80),
+        ("25.2.0.1", 80),
+        ("26.1.4.1", 88),
+        ("26.2.3.1", 88),
     ],
 )
 def test_clip_record_size_of_each_version(version, size):
     found = project(version=version)
     assert playlist.add(found, [clip(3, 4, mute=True)]) == ["3@4"]
     assert len(payload(found, ev.PLAYLIST)) == size
-    assert playlist.read(reload(found)) == [{
-        "clip": "3@4", "track": 3, "start_beat": 4.0, "length_beats": 8.0, "mute": True,
-        "kind": "pattern", "pattern": 1, "name": "Drums",
-    }]
+    assert playlist.read(reload(found)) == [
+        {
+            "clip": "3@4",
+            "track": 3,
+            "start_beat": 4.0,
+            "length_beats": 8.0,
+            "mute": True,
+            "kind": "pattern",
+            "pattern": 1,
+            "name": "Drums",
+        }
+    ]
 
 
 def test_record_bytes_match_what_fl_26_writes():
@@ -45,7 +58,15 @@ def test_record_bytes_match_what_fl_26_writes():
     playlist.add(found, [clip(1, 1)])
     record = payload(found, ev.PLAYLIST)
     assert struct.unpack_from("<IHHIHHHHI", record) == (
-        96, 0x5000, 0x5001, 768, 499, 0, 120, 64, 0x80806440,
+        96,
+        0x5000,
+        0x5001,
+        768,
+        499,
+        0,
+        120,
+        64,
+        0x80806440,
     )
     assert record[24:32] == b"\xff" * 8
     assert record[64:72] == struct.pack("<d", 1.0)
@@ -79,7 +100,8 @@ def test_fl_20_clips_are_read_but_not_edited():
     found = project(version="20.8.3.1", playlist=record)
     assert playlist.read(found)[0]["clip"] == "1@0"
     for edit in (
-        lambda: playlist.remove(found, ["1@0"]), lambda: playlist.add(found, [clip(2, 0)]),
+        lambda: playlist.remove(found, ["1@0"]),
+        lambda: playlist.add(found, [clip(2, 0)]),
         lambda: playlist.edit(found, [{"clip": "1@0", "mute": True}]),
         lambda: playlist.split(found, "1@0", [1]),
     ):
@@ -90,10 +112,14 @@ def test_fl_20_clips_are_read_but_not_edited():
 def test_a_clip_longer_than_its_pattern_is_repeated():
     found = project()  # the pattern is 8 beats long
     assert playlist.add(found, [clip(1, 0, length_beats=18, offset_beats=2)]) == [
-        "1@0", "1@6", "1@14"
+        "1@0",
+        "1@6",
+        "1@14",
     ]
     assert [(c["length_beats"], c.get("offset_beats")) for c in playlist.read(found)] == [
-        (6, 2), (8, None), (4, None)
+        (6, 2),
+        (8, None),
+        (4, None),
     ]
     with pytest.raises(FlpError, match="below"):
         playlist.add(found, [clip(2, 0, offset_beats=8)])
@@ -107,24 +133,29 @@ def test_a_clip_of_an_existing_audio_channel():
 def test_clips_at_one_position_get_numbered_names():
     found = project()
     assert playlist.add(found, [clip(2, 4), clip(2, 4), clip(2, 4, length_beats=1)]) == [
-        "2@4", "2@4#2", "2@4#3"
+        "2@4",
+        "2@4#2",
+        "2@4#3",
     ]
     playlist.edit(found, [{"clip": "2@4#2", "mute": True}])
     assert [(c["clip"], c["mute"]) for c in playlist.read(found)] == [
-        ("2@4", False), ("2@4#2", True), ("2@4#3", False)
+        ("2@4", False),
+        ("2@4#2", True),
+        ("2@4#3", False),
     ]
     playlist.remove(found, ["2@4"])
     assert [(c["clip"], c["mute"]) for c in playlist.read(found)] == [
-        ("2@4", True), ("2@4#2", False)
+        ("2@4", True),
+        ("2@4#2", False),
     ]
 
 
 def test_edit_moves_resizes_and_unmutes():
     found = project()
     playlist.add(found, [clip(1, 0, mute=True), clip(2, 8)])
-    names = playlist.edit(found, [
-        {"clip": "1@0", "track": 500, "start_beat": 16.5, "length_beats": 2, "mute": False}
-    ])
+    names = playlist.edit(
+        found, [{"clip": "1@0", "track": 500, "start_beat": 16.5, "length_beats": 2, "mute": False}]
+    )
     assert names == ["500@16.5"]
     assert [c["start_beat"] for c in playlist.read(found)] == [8, 16.5]  # stored in order
     moved = playlist.read(reload(found))[1]
@@ -150,7 +181,9 @@ def test_split_parts_join_seamlessly(offset):
     assert names == ["1@4", "1@6", "1@9"]
     parts = [c for c in playlist.read(reload(found)) if c["track"] == 1]
     assert [(c["start_beat"], c["length_beats"], c["offset_beats"]) for c in parts] == [
-        (4, 2, offset), (6, 3, offset + 2), (9, 1, offset + 5),
+        (4, 2, offset),
+        (6, 3, offset + 2),
+        (9, 1, offset + 5),
     ]
 
 
@@ -167,9 +200,16 @@ def test_a_split_outside_the_clip_is_refused(beats):
 @pytest.mark.parametrize(
     "bad",
     [
-        {"pattern": 9}, {"track": 0}, {"track": 501}, {"track": 1.5}, {"start_beat": -1},
-        {"length_beats": 0}, {"offset_beats": -1}, {"pattern": None},
-        {"pattern": None, "channel": 0}, {"channel": 0},
+        {"pattern": 9},
+        {"track": 0},
+        {"track": 501},
+        {"track": 1.5},
+        {"start_beat": -1},
+        {"length_beats": 0},
+        {"offset_beats": -1},
+        {"pattern": None},
+        {"pattern": None, "channel": 0},
+        {"channel": 0},
     ],
 )
 def test_one_bad_clip_stores_no_clip(bad):
@@ -182,7 +222,8 @@ def test_one_bad_clip_stores_no_clip(bad):
 def test_unknown_clip_and_arrangement_are_refused():
     found = project()
     for call in (
-        lambda: playlist.remove(found, ["1@0"]), lambda: playlist.read(found, 3),
+        lambda: playlist.remove(found, ["1@0"]),
+        lambda: playlist.read(found, 3),
         lambda: playlist.add(found, [clip(1, 0)], 3),
     ):
         with pytest.raises(FlpError):
@@ -211,8 +252,9 @@ def test_a_name_says_the_exact_beat():
 def audio_project(start_ms: float = -1.0, end_ms: float = -1.0) -> FlpProject:
     """One audio clip of 4 beats at beat 0, at 120 BPM so a beat is 500 ms."""
     found = project()
-    playlist.add(found, [{"audio_file": "C:/s/loop.wav", "seconds": 2.0,
-                          "track": 1, "start_beat": 0}])
+    playlist.add(
+        found, [{"audio_file": "C:/s/loop.wav", "seconds": 2.0, "track": 1, "start_beat": 0}]
+    )
     record = bytearray(payload(found, ev.PLAYLIST))
     struct.pack_into("<ff", record, 24, start_ms, end_ms)
     k = found.find(ev.PLAYLIST)
@@ -318,9 +360,13 @@ def test_set_points_keeps_header_and_tail_and_pads_from_beat_zero():
 @pytest.mark.parametrize(
     "points",
     [
-        [], [{"beat": 0, "value": 2}], [{"beat": -1, "value": 0}],
-        [{"beat": float("inf"), "value": 0}], [{"beat": 0, "value": float("nan")}],
-        [{"beat": 2, "value": 0}, {"beat": 1, "value": 0}], [{"beat": 0, "value": 0, "tension": 2}],
+        [],
+        [{"beat": 0, "value": 2}],
+        [{"beat": -1, "value": 0}],
+        [{"beat": float("inf"), "value": 0}],
+        [{"beat": 0, "value": float("nan")}],
+        [{"beat": 2, "value": 0}, {"beat": 1, "value": 0}],
+        [{"beat": 0, "value": 0, "tension": 2}],
     ],
 )
 def test_bad_points_add_no_channel(points):

@@ -17,8 +17,13 @@ def marker(beat: float, name: str, kind: int = 0, sig: tuple = (4, 4)) -> list:
     """A marker as FL 24 and later write it."""
     return [
         (ev.MARKER, struct.pack("<I", int(beat * PPQ) | kind << 24)),
-        (33, bytes([sig[0]])), (34, bytes([sig[1]])),
-        (46, b"\0"), (45, b"\0"), (168, bytes(4)), (101, bytes(2)), (ev.MARKER_NAME, text(name)),
+        (33, bytes([sig[0]])),
+        (34, bytes([sig[1]])),
+        (46, b"\0"),
+        (45, b"\0"),
+        (168, bytes(4)),
+        (101, bytes(2)),
+        (ev.MARKER_NAME, text(name)),
     ]
 
 
@@ -36,8 +41,14 @@ def test_markers_are_read_without_those_of_patterns():
     found = marked(marker(0, "Intro", 5), marker(6.5, "7/4", 8, (7, 4)))
     assert markers.read(found) == [
         {"marker": 0, "beat": 0, "name": "Intro", "type": "start"},
-        {"marker": 1, "beat": 6.5, "name": "7/4", "type": "time_signature",
-         "numerator": 7, "denominator": 4},
+        {
+            "marker": 1,
+            "beat": 6.5,
+            "name": "7/4",
+            "type": "time_signature",
+            "numerator": 7,
+            "denominator": 4,
+        },
     ]
 
 
@@ -50,13 +61,19 @@ def test_marker_edits_keep_every_other_byte():
     markers.edit(found, [{"marker": 1, "name": "Verse", "beat": 24.25}])
     out = reload(found)
     assert [(m["name"], m["beat"], m["type"]) for m in markers.read(out)] == [
-        ("Intro", 0, "marker"), ("Out", 16, "marker_pause"), ("Verse", 24.25, "marker")
+        ("Intro", 0, "marker"),
+        ("Out", 16, "marker_pause"),
+        ("Verse", 24.25, "marker"),
     ]
     # the moved marker changed its position and name only, and went behind the others
     moved = marker(24.25, "Verse")
     at = before.index(marker(0, "Intro")[0])
     assert out.events == [
-        *before[:at], *marker(0, "Intro"), *marker(16, "Out", 3), *moved, *before[at + 24 :]
+        *before[:at],
+        *marker(0, "Intro"),
+        *marker(16, "Out", 3),
+        *moved,
+        *before[at + 24 :],
     ]
 
 
@@ -66,12 +83,14 @@ def test_time_signatures_are_added_and_changed():
     markers.edit(found, [], [{"beat": 0, "numerator": 3, "denominator": 4}])
     out = reload(found)
     assert out.events[out.find(ev.PLAYLIST) + 1 : out.find(ev.PLAYLIST_TRACK)] == [
-        *marker(0, "3/4", 8, (3, 4)), *marker(8, "7/8", 8, (7, 8))
+        *marker(0, "3/4", 8, (3, 4)),
+        *marker(8, "7/8", 8, (7, 8)),
     ]
     markers.edit(out, [{"marker": 0, "numerator": 5}, {"marker": 1, "name": "bridge"}])
     markers.edit(out, [{"marker": 1, "denominator": 4}])
     assert [(m["name"], m["numerator"], m["denominator"]) for m in markers.read(out)] == [
-        ("5/4", 5, 4), ("bridge", 7, 4)
+        ("5/4", 5, 4),
+        ("bridge", 7, 4),
     ]
 
 
@@ -84,9 +103,12 @@ def test_a_marker_without_a_name_event_can_be_named():
 @pytest.mark.parametrize(
     ("edits", "signatures"),
     [
-        ([{"marker": 2}], []), ([{"marker": 0, "delete": True}, {"marker": 0, "name": "x"}], []),
-        ([{"marker": 0, "numerator": 3}], []), ([{"marker": 0, "beat": -1}], []),
-        ([{"marker": 1, "denominator": 3}], []), ([{"marker": 1, "numerator": 0}], []),
+        ([{"marker": 2}], []),
+        ([{"marker": 0, "delete": True}, {"marker": 0, "name": "x"}], []),
+        ([{"marker": 0, "numerator": 3}], []),
+        ([{"marker": 0, "beat": -1}], []),
+        ([{"marker": 1, "denominator": 3}], []),
+        ([{"marker": 1, "numerator": 0}], []),
         ([], [{"beat": 4, "numerator": 3, "denominator": 4}]),
         ([], [{"beat": 8, "numerator": 0, "denominator": 4}]),
     ],
@@ -105,7 +127,11 @@ def test_a_layer_is_a_sampler_block_of_type_3_with_its_children():
     out = reload(found)
     assert out.channel_count == 3
     assert out.channels()[2] | {"mixer_track": 0} == {
-        "type": 3, "name": "Layer", "sample": "", "mixer_track": 0, "enabled": True
+        "type": 3,
+        "name": "Layer",
+        "sample": "",
+        "mixer_track": 0,
+        "enabled": True,
     }
     start, end = out.channel_block(2)
     ids = [i for i, _ in out.events[start:end]]
@@ -137,7 +163,8 @@ def grouped_project() -> bytes:
         found.events[k] = (ev.CHANNEL_GROUP, struct.pack("<I", group))
     at = found.find(ev.PATTERN_NEW)
     found.events[at:at] = [
-        (ev.CHANNEL_GROUP_NAME, text("Audio")), (ev.CHANNEL_GROUP_NAME, text("Drums")),
+        (ev.CHANNEL_GROUP_NAME, text("Audio")),
+        (ev.CHANNEL_GROUP_NAME, text("Drums")),
         (ev.CHANNEL_FILTER, struct.pack("<i", 1)),
     ]
     k = found.find(ev.PLAYLIST_TRACK)
@@ -165,7 +192,8 @@ def test_channel_groups_are_filled_renamed_and_deleted():
     assert channels.groups(out) == {"Low": [0, 2], "Unsorted": [1]}
     assert shown(out) == -1  # the shown group is gone: all
     for call in (
-        lambda: channels.delete_group(out, "Unsorted"), lambda: channels.delete_group(out, "nope"),
+        lambda: channels.delete_group(out, "Unsorted"),
+        lambda: channels.delete_group(out, "nope"),
         lambda: channels.rename_group(out, "Low", "Unsorted"),
     ):
         with pytest.raises(FlpError):
@@ -220,11 +248,14 @@ def test_the_tools_edit_and_list(song):
 @pytest.mark.parametrize(
     "call",
     [
-        lambda: tools.fl_edit_markers(), lambda: tools.fl_set_group(),
-        lambda: tools.fl_set_group("Drums"), lambda: tools.fl_set_group(channels=[0]),
+        lambda: tools.fl_edit_markers(),
+        lambda: tools.fl_set_group(),
+        lambda: tools.fl_set_group("Drums"),
+        lambda: tools.fl_set_group(channels=[0]),
         lambda: tools.fl_set_group("Drums", channels=[0], delete=True),
         lambda: tools.fl_set_group("Drums", tracks=[2]),
-        lambda: tools.fl_set_group("Drums", channels=[9]), lambda: clips.fl_delete(markers=[0]),
+        lambda: tools.fl_set_group("Drums", channels=[9]),
+        lambda: clips.fl_delete(markers=[0]),
     ],
 )
 def test_bad_tool_requests_save_nothing(song, call):

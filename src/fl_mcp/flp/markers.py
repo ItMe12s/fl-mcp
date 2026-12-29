@@ -14,8 +14,17 @@ from fl_mcp.flp.events import Event, FlpError, number
 from fl_mcp.flp.project import FlpProject
 
 KINDS = (
-    "marker", "marker_loop", "marker_skip", "marker_pause", "loop", "start", "pattern_length",
-    "bar_override", "time_signature", "start_recording", "stop_recording",
+    "marker",
+    "marker_loop",
+    "marker_skip",
+    "marker_pause",
+    "loop",
+    "start",
+    "pattern_length",
+    "bar_override",
+    "time_signature",
+    "start_recording",
+    "stop_recording",
 )
 SIGNATURE = KINDS.index("time_signature")
 MAX_TICKS = 0xFFFFFF
@@ -81,13 +90,16 @@ def _position(project: FlpProject, beat: float, kind: int) -> bytes:
     return struct.pack("<I", ticks | kind << 24)
 
 
-def _new_signature(project: FlpProject, beat: float, numerator: int,
-                   denominator: int) -> list[Event]:
+def _new_signature(
+    project: FlpProject, beat: float, numerator: int, denominator: int
+) -> list[Event]:
     _check_signature(numerator, denominator)
     extra = [(46, b"\0"), (45, b"\0"), (168, bytes(4)), (101, bytes(2))]
     return [
-        (ev.MARKER, _position(project, beat, SIGNATURE)), (ev.MARKER_NUMERATOR, bytes([numerator])),
-        (ev.MARKER_DENOMINATOR, bytes([denominator])), *extra,
+        (ev.MARKER, _position(project, beat, SIGNATURE)),
+        (ev.MARKER_NUMERATOR, bytes([numerator])),
+        (ev.MARKER_DENOMINATOR, bytes([denominator])),
+        *extra,
         (ev.MARKER_NAME, project.encode(f"{numerator}/{denominator}")),
     ]
 
@@ -119,8 +131,12 @@ def _changed(project: FlpProject, events: list[Event], change: dict) -> list[Eve
     return [(i, new.pop(i, payload)) for i, payload in events] + list(new.items())
 
 
-def edit(project: FlpProject, edits: list[dict], signatures: list[dict] = (),
-         arrangement: int | None = None) -> None:
+def edit(
+    project: FlpProject,
+    edits: list[dict],
+    signatures: list[dict] = (),
+    arrangement: int | None = None,
+) -> None:
     """Rename, move, change or delete markers and add time signature changes."""
     arrangement = project.arrangement(arrangement)
     found = _markers(project, arrangement)

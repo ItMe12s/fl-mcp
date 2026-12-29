@@ -8,20 +8,41 @@ from tests.flp_builder import build
 
 
 def channel(index: int, name: str, **extra) -> dict:
-    return {"index": index, "name": name, "plugin": None, "volume": 0.78, "pan": 0.0,
-            "mixer_track": 0, **extra}
+    return {
+        "index": index,
+        "name": name,
+        "plugin": None,
+        "volume": 0.78,
+        "pan": 0.0,
+        "mixer_track": 0,
+        **extra,
+    }
 
 
 def mixer(track: int, name: str, **extra) -> dict:
-    return {"track": track, "name": name, "volume": 0.8, "volume_db": 0.0, "pan": 0.0,
-            "mute": False, "solo": False, "effects": [], "channels": [], **extra}
+    return {
+        "track": track,
+        "name": name,
+        "volume": 0.8,
+        "volume_db": 0.0,
+        "pan": 0.0,
+        "mute": False,
+        "solo": False,
+        "effects": [],
+        "channels": [],
+        **extra,
+    }
 
 
 def live(**areas) -> dict:
     playlist_area = {"count": 500, "unlisted_muted": False, "color": "#485156", "tracks": []}
     return {
         "transport": {"tempo": 130.0, "beats_per_bar": 4, "position_beats": 0, "playing": False},
-        "patterns": [], "channels": [], "playlist": playlist_area, "markers": [], "mixer": [],
+        "patterns": [],
+        "channels": [],
+        "playlist": playlist_area,
+        "markers": [],
+        "mixer": [],
         **areas,
     }
 
@@ -37,7 +58,8 @@ def test_changed_items_give_only_the_fields_that_differ():
     before = live(channels=[channel(0, "Kick")], patterns=[{"index": 1, "name": "A"}])
     after = live(
         channels=[channel(0, "Kick", volume=0.5, mute=True), channel(1, "Snare")],
-        patterns=[{"index": 2, "name": "B"}], markers=[{"index": 0, "name": "Drop"}],
+        patterns=[{"index": 2, "name": "B"}],
+        markers=[{"index": 0, "name": "Drop"}],
     )
     after["transport"]["tempo"] = 140.0
     assert changes.diff_live(before, after) == {
@@ -117,10 +139,14 @@ def a_note(midi: int, time: float = 1) -> dict:
 
 def test_first_look_then_nothing(fl):
     assert changes.since_last_look() == {
-        "first_look": True, "project": "song.flp", "notes_and_clips": "current"
+        "first_look": True,
+        "project": "song.flp",
+        "notes_and_clips": "current",
     }
     assert changes.since_last_look() == {
-        "project": "song.flp", "changed": False, "notes_and_clips": "current"
+        "project": "song.flp",
+        "changed": False,
+        "notes_and_clips": "current",
     }
 
 

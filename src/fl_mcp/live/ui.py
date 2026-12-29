@@ -24,15 +24,28 @@ from fl_mcp.live import app
 
 user32, gdi32 = app.user32, ctypes.WinDLL("gdi32")
 # Handles do not fit the int that ctypes assumes
-for _function in (user32.GetWindowDC, gdi32.CreateCompatibleDC, gdi32.CreateCompatibleBitmap,
-                  gdi32.SelectObject, user32.ChildWindowFromPointEx, user32.GetDlgItem):
+for _function in (
+    user32.GetWindowDC,
+    gdi32.CreateCompatibleDC,
+    gdi32.CreateCompatibleBitmap,
+    gdi32.SelectObject,
+    user32.ChildWindowFromPointEx,
+    user32.GetDlgItem,
+):
     _function.restype = wintypes.HANDLE
 gdi32.CreateCompatibleDC.argtypes = gdi32.DeleteDC.argtypes = [wintypes.HDC]
 gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
 gdi32.CreateCompatibleBitmap.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int]
 gdi32.SelectObject.argtypes = [wintypes.HDC, wintypes.HGDIOBJ]
-gdi32.GetDIBits.argtypes = [wintypes.HDC, wintypes.HBITMAP, wintypes.UINT, wintypes.UINT,
-                            ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
+gdi32.GetDIBits.argtypes = [
+    wintypes.HDC,
+    wintypes.HBITMAP,
+    wintypes.UINT,
+    wintypes.UINT,
+    ctypes.c_void_p,
+    ctypes.c_void_p,
+    wintypes.UINT,
+]
 user32.PrintWindow.argtypes = [wintypes.HWND, wintypes.HDC, wintypes.UINT]
 user32.ReleaseDC.argtypes = [wintypes.HWND, wintypes.HDC]
 user32.ChildWindowFromPointEx.argtypes = [wintypes.HWND, wintypes.POINT, wintypes.UINT]
@@ -40,14 +53,32 @@ user32.ChildWindowFromPointEx.argtypes = [wintypes.HWND, wintypes.POINT, wintype
 MAX_PIXELS = 1400
 MENU_CLASS = "TQuickPopupMenuWindow"
 # FL's windows inside the main one. None: named by its caption
-FORMS = {"TPluginForm": None, "TEventEditForm": None, "TStepSeqForm": "Channel rack",
-         "TFXForm": "Mixer", "TSampleListForm": "Browser"}
+FORMS = {
+    "TPluginForm": None,
+    "TEventEditForm": None,
+    "TStepSeqForm": "Channel rack",
+    "TFXForm": "Mixer",
+    "TSampleListForm": "Browser",
+}
 MOVE, WHEEL = 0x0200, 0x020A
 BUTTONS = {"left": (0x0201, 0x0202, 1), "right": (0x0204, 0x0205, 2)}  # down, up, held flag
 KEYS = {
-    "enter": 0x0D, "escape": 0x1B, "tab": 0x09, "space": 0x20, "backspace": 0x08, "delete": 0x2E,
-    "insert": 0x2D, "home": 0x24, "end": 0x23, "page_up": 0x21, "page_down": 0x22, "left": 0x25,
-    "up": 0x26, "right": 0x27, "down": 0x28, **{f"f{n}": 0x6F + n for n in range(1, 13)},
+    "enter": 0x0D,
+    "escape": 0x1B,
+    "tab": 0x09,
+    "space": 0x20,
+    "backspace": 0x08,
+    "delete": 0x2E,
+    "insert": 0x2D,
+    "home": 0x24,
+    "end": 0x23,
+    "page_up": 0x21,
+    "page_down": 0x22,
+    "left": 0x25,
+    "up": 0x26,
+    "right": 0x27,
+    "down": 0x28,
+    **{f"f{n}": 0x6F + n for n in range(1, 13)},
 }
 MODIFIERS = {"shift": (0x10, 4), "ctrl": (0x11, 8), "alt": (0x12, 0)}  # key, flag for the mouse
 
@@ -109,11 +140,19 @@ def forms() -> list[Form]:
 
     for window in app.windows():
         if window.cls in FORMS:  # detached by its user
-            add(FORMS[window.cls] or window.title, window.hwnd, loose=True,
-                is_plugin=window.cls == "TPluginForm")
+            add(
+                FORMS[window.cls] or window.title,
+                window.hwnd,
+                loose=True,
+                is_plugin=window.cls == "TPluginForm",
+            )
         elif window.cls not in (app.MAIN_CLASS, "TApplication"):
-            add("menu" if window.cls == MENU_CLASS else window.title or window.cls,
-                window.hwnd, loose=True, is_popup=True)
+            add(
+                "menu" if window.cls == MENU_CLASS else window.title or window.cls,
+                window.hwnd,
+                loose=True,
+                is_popup=True,
+            )
     for hwnd, cls, title in app.children(main.hwnd):
         if cls in FORMS and user32.IsWindowVisible(wintypes.HWND(hwnd)):
             add(FORMS[cls] or title, hwnd, is_plugin=cls == "TPluginForm")
@@ -236,8 +275,7 @@ def _mouse(hwnd: int, message: int, held: int, spot: tuple[int, int]) -> None:
     if message != WHEEL:  # which counts from the corner of the screen
         user32.ScreenToClient(wintypes.HWND(hwnd), ctypes.byref(point))
     place = (point.y & 0xFFFF) << 16 | point.x & 0xFFFF
-    user32.PostMessageW(wintypes.HWND(hwnd), message, wintypes.WPARAM(held),
-                        wintypes.LPARAM(place))
+    user32.PostMessageW(wintypes.HWND(hwnd), message, wintypes.WPARAM(held), wintypes.LPARAM(place))
 
 
 def _key(hwnd: int, code: int) -> None:
@@ -287,8 +325,14 @@ def _menus() -> set[int]:
     return {window.hwnd for window in app.windows() if window.cls == MENU_CLASS}
 
 
-def click(form: Form, x: float, y: float, button: str = "left", double: bool = False,
-          modifiers: list[str] | None = None) -> None:
+def click(
+    form: Form,
+    x: float,
+    y: float,
+    button: str = "left",
+    double: bool = False,
+    modifiers: list[str] | None = None,
+) -> None:
     global _typing_into
     _see_real_pixels()
     spot = _on_screen(form, x, y)
@@ -320,8 +364,12 @@ def click(form: Form, x: float, y: float, button: str = "left", double: bool = F
     _typing_into = hwnd
 
 
-def drag(form: Form, points: list[tuple[float, float]], button: str = "left",
-         modifiers: list[str] | None = None) -> None:
+def drag(
+    form: Form,
+    points: list[tuple[float, float]],
+    button: str = "left",
+    modifiers: list[str] | None = None,
+) -> None:
     """Press at the first point, pass the others and let go at the last."""
     _see_real_pixels()
     spots = [_on_screen(form, *point) for point in points]
@@ -335,8 +383,10 @@ def drag(form: Form, points: list[tuple[float, float]], button: str = "left",
         for start, end in itertools.pairwise(spots):
             steps = max(4, min(40, math.dist(start, end) // 6))
             for n in range(1, int(steps) + 1):
-                spot = (round(start[0] + (end[0] - start[0]) * n / steps),
-                        round(start[1] + (end[1] - start[1]) * n / steps))
+                spot = (
+                    round(start[0] + (end[0] - start[0]) * n / steps),
+                    round(start[1] + (end[1] - start[1]) * n / steps),
+                )
                 user32.SetCursorPos(*spot)
                 _mouse(hwnd, MOVE, held | k, spot)
                 time.sleep(0.015)
@@ -357,8 +407,10 @@ def scroll(form: Form, x: float, y: float, clicks: int, modifiers: list[str] | N
 
 def press(keys: list[str], modifiers: list[str] | None = None, form: Form | None = None) -> None:
     """Press keys one after another: names from KEYS, letters or digits."""
-    codes = [KEYS.get(key.lower()) or (ord(key.upper()) if re.fullmatch("[a-zA-Z0-9]", key) else 0)
-             for key in keys]
+    codes = [
+        KEYS.get(key.lower()) or (ord(key.upper()) if re.fullmatch("[a-zA-Z0-9]", key) else 0)
+        for key in keys
+    ]
     if 0 in codes:
         raise ValueError(f"Unknown key {keys[codes.index(0)]!r}; use a letter, digit or {[*KEYS]}")
     hwnd = _keyboard_target(form)
@@ -371,7 +423,7 @@ def press(keys: list[str], modifiers: list[str] | None = None, form: Form | None
 def type_text(text: str, form: Form | None = None) -> None:
     hwnd = _keyboard_target(form)
     units = text.encode("utf-16-le")  # Windows takes an emoji as two characters
-    for unit, in struct.iter_unpack("<H", units):
+    for (unit,) in struct.iter_unpack("<H", units):
         user32.PostMessageW(wintypes.HWND(hwnd), 0x0102, wintypes.WPARAM(unit), 0)
 
 
@@ -389,10 +441,15 @@ def choose_file(path: str) -> None:
     if not file.is_absolute() or not file.parent.is_dir():
         raise ValueError(f"Not a full path in an existing folder: {path}")
     dialog = app.find_dialog(app.windows())
-    fields = [] if dialog is None or dialog.cls != app.WINDOWS_DIALOG else [
-        hwnd for hwnd, cls, _ in app.children(dialog.hwnd)
-        if cls == "Edit" and user32.IsWindowVisible(wintypes.HWND(hwnd))
-    ]
+    fields = (
+        []
+        if dialog is None or dialog.cls != app.WINDOWS_DIALOG
+        else [
+            hwnd
+            for hwnd, cls, _ in app.children(dialog.hwnd)
+            if cls == "Edit" and user32.IsWindowVisible(wintypes.HWND(hwnd))
+        ]
+    )
     if not fields:
         raise RuntimeError("No file dialog is open")
     user32.SendMessageW(  # WM_SETTEXT, and only with backslashes

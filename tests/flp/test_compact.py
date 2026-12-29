@@ -46,14 +46,20 @@ def test_generated_notes_round_trip(ppq, varied):
     made = []
     for _ in range(300):
         note = {
-            "midi": rng.randrange(132), "time": rng.randrange(ppq * 64) / ppq,
-            "duration": rng.randrange(ppq * 4) / ppq, "velocity": rng.randrange(129) / 128,
+            "midi": rng.randrange(132),
+            "time": rng.randrange(ppq * 64) / ppq,
+            "duration": rng.randrange(ppq * 4) / ppq,
+            "velocity": rng.randrange(129) / 128,
             "release": 0.0,
         }
         if varied and rng.random() < 0.3:
-            note |= {"pan": rng.randrange(129) / 128, "slide": True, "color": rng.randrange(16),
-                     "pitch_cents": rng.randrange(-120, 121) * 10,
-                     "cutoff": rng.randrange(256) / 255}
+            note |= {
+                "pan": rng.randrange(129) / 128,
+                "slide": True,
+                "color": rng.randrange(16),
+                "pitch_cents": rng.randrange(-120, 121) * 10,
+                "cutoff": rng.randrange(256) / 255,
+            }
         made.append(note)
     notes.write(found, 1, 0, made, replace=True)
     shown, shared = notes.rows(notes.read(found, 1, 0))
@@ -64,11 +70,19 @@ def test_generated_notes_round_trip(ppq, varied):
 
 def test_rows_leave_out_the_default_velocity_and_whole_numbers_their_point():
     found = project()
-    notes.write(found, 1, 0, [[60, 0, 1], [62, 1.5, 0.25, 1], {"midi": 64, "time": 2,
-                              "duration": 1, "pan": 0}], replace=True)
+    notes.write(
+        found,
+        1,
+        0,
+        [[60, 0, 1], [62, 1.5, 0.25, 1], {"midi": 64, "time": 2, "duration": 1, "pan": 0}],
+        replace=True,
+    )
     assert notes.rows(notes.read(found, 1, 0)) == (
-        [[60, 0, 1], [62, 1.5, 0.25, 1],
-         {"midi": 64, "time": 2, "duration": 1, "velocity": 0.8, "pan": 0.0}],
+        [
+            [60, 0, 1],
+            [62, 1.5, 0.25, 1],
+            {"midi": 64, "time": 2, "duration": 1, "velocity": 0.8, "pan": 0.0},
+        ],
         {},
     )
 
@@ -93,9 +107,12 @@ def test_the_notes_of_the_demo_projects_round_trip():
     count = 0
     for path in NEW_FILES:
         found = FlpProject.load(path)
-        used = {(pattern, int.from_bytes(record[6:8], "little"))
-                for pattern, event_id, payload in found.pattern_events() if event_id == ev.NOTES
-                for record in ev.split(payload, notes.SIZE)}
+        used = {
+            (pattern, int.from_bytes(record[6:8], "little"))
+            for pattern, event_id, payload in found.pattern_events()
+            if event_id == ev.NOTES
+            for record in ev.split(payload, notes.SIZE)
+        }
         known = found.channels()
         for pattern, channel in used:
             if channel in known and known[channel]["type"] not in SILENT:
@@ -135,12 +152,14 @@ def test_the_grouped_clips_of_the_demo_projects_lose_nothing():
                 assert found.ticks(float(start)) == found.ticks(clip["start_beat"])
                 assert back["name"] == clip["name"]
                 assert back.get("pattern", back.get("channel")) == clip.get(
-                    "pattern", clip.get("channel"))
+                    "pattern", clip.get("channel")
+                )
                 assert back.get("kind", "pattern") == clip["kind"]
                 assert found.ticks(back["length_beats"]) == found.ticks(clip["length_beats"])
                 assert back.get("mute", False) == clip["mute"]
                 assert back.get("offset_beats", 0) == pytest.approx(
-                    clip.get("offset_beats", 0), abs=5e-5)
+                    clip.get("offset_beats", 0), abs=5e-5
+                )
                 count += 1
     assert count
 

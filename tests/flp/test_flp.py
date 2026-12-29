@@ -49,7 +49,8 @@ def test_every_installed_project_round_trips():
 @pytest.mark.parametrize(
     ("data", "message"),
     [
-        (b"RIFF1234", "Not an FL"), (build()[:-5], "truncated"),
+        (b"RIFF1234", "Not an FL"),
+        (build()[:-5], "truncated"),
         (build()[:14] + b"XXXX" + build()[18:], "data chunk"),
     ],
 )
@@ -274,10 +275,14 @@ def linked_project() -> FlpProject:
     notes.write(found, 1, 1, [{"midi": 64, "time": 1, "duration": 1}])
     notes.write(found, 2, 0, [{"midi": 65, "time": 0, "duration": 1}])
     made = automation.create(found, 1 << 16, [{"beat": 0, "value": 0}], "Lead volume")
-    playlist.add(found, [
-        {"pattern": 1, "track": 1, "start_beat": 0}, {"pattern": 2, "track": 2, "start_beat": 0},
-        {"channel": made, "track": 3, "start_beat": 0},
-    ])
+    playlist.add(
+        found,
+        [
+            {"pattern": 1, "track": 1, "start_beat": 0},
+            {"pattern": 2, "track": 2, "start_beat": 0},
+            {"channel": made, "track": 3, "start_beat": 0},
+        ],
+    )
     controls = struct.pack("<III", 0, (1 << 16) + 1, 5) + struct.pack("<III", 0, 5, 7)
     found.events.insert(found.find(ev.NOTES), (ev.PATTERN_CONTROLS, controls))
     k = found.find(ev.AUTOMATION_LINK)
@@ -337,15 +342,25 @@ def test_note_bytes_match_what_fl_writes():
     notes.write(found, 1, 0, [{"midi": 60, "time": 0, "duration": 1, "velocity": 100 / 128}], True)
     # position, 0x4000, channel, length, key, group, then FL's default property bytes
     assert payload(found, ev.NOTES) == bytes.fromhex(
-        "00000000" "0040" "0000" "60000000" "3c00" "0000" "7800400040648080"
+        "0000000000400000600000003c0000007800400040648080"
     )
 
 
 def test_every_note_property_round_trips():
     wanted = {
-        "midi": 131, "time": 0.5, "duration": 0.25, "velocity": 1.0, "pan": 0.25, "release": 0.75,
-        "cutoff": 1.0, "resonance": 0.0, "pitch_cents": -1200, "color": 15, "slide": True,
-        "group": 2, "byte_17": 3,
+        "midi": 131,
+        "time": 0.5,
+        "duration": 0.25,
+        "velocity": 1.0,
+        "pan": 0.25,
+        "release": 0.75,
+        "cutoff": 1.0,
+        "resonance": 0.0,
+        "pitch_cents": -1200,
+        "color": 15,
+        "slide": True,
+        "group": 2,
+        "byte_17": 3,
     }
     found = project()
     notes.write(found, 2, 0, [wanted])
@@ -394,9 +409,16 @@ def test_replace_and_delete_leave_other_channels_alone():
 @pytest.mark.parametrize(
     ("pattern", "channel", "bad"),
     [
-        (0, 0, {}), (1000, 0, {}), (1, 9, {}), (1, 0, {"midi": 132}), (1, 0, {"midi": 60.0}),
-        (1, 0, {"duration": -1}), (1, 0, {"time": float("nan")}), (1, 0, {"velocity": 100}),
-        (1, 0, {"pitch_cents": 1300}), (1, 0, {"color": 256}),
+        (0, 0, {}),
+        (1000, 0, {}),
+        (1, 9, {}),
+        (1, 0, {"midi": 132}),
+        (1, 0, {"midi": 60.0}),
+        (1, 0, {"duration": -1}),
+        (1, 0, {"time": float("nan")}),
+        (1, 0, {"velocity": 100}),
+        (1, 0, {"pitch_cents": 1300}),
+        (1, 0, {"color": 256}),
     ],
 )
 def test_bad_notes_change_nothing(pattern, channel, bad):
@@ -426,7 +448,9 @@ def test_rewriting_real_notes_keeps_the_records():
     path = next(p for p in NEW_FILES if p.stat().st_size < 200_000)
     found = FlpProject.load(path)
     pattern, channel = next(
-        (p, c) for p in found.patterns() for c, info in found.channels().items()
+        (p, c)
+        for p in found.patterns()
+        for c, info in found.channels().items()
         if info["type"] not in (4, 5) and notes.read(found, p, c)
     )
     before = sorted(bytes(r[:17] + r[18:]) for r in notes._records(found, pattern))
@@ -448,7 +472,10 @@ def marked_pattern() -> FlpProject:
     found = project()
     at = found.find(ev.PATTERN_NAME) + 1
     found.events[at:at] = [
-        (148, bytes(4)), (33, b"\x04"), (34, b"\x04"), (205, text("4/4")),
+        (148, bytes(4)),
+        (33, b"\x04"),
+        (34, b"\x04"),
+        (205, text("4/4")),
         (ev.PATTERN_LENGTH, struct.pack("<I", 6 * PPQ)),
     ]
     return found
@@ -519,7 +546,10 @@ def test_audio_clip_channel_is_created_once():
     made = channels.audio_clip(found, r"C:\s\Loop.wav")
     assert channels.audio_clip(found, r"c:\S\loop.WAV") == made == 1
     assert reload(found).channels()[1] | {"mixer_track": 0} == {
-        "type": ev.TYPE_AUDIO, "name": "Loop", "sample": r"C:\s\Loop.wav", "mixer_track": 0,
+        "type": ev.TYPE_AUDIO,
+        "name": "Loop",
+        "sample": r"C:\s\Loop.wav",
+        "mixer_track": 0,
         "enabled": True,
     }
 
@@ -572,8 +602,7 @@ def test_moving_and_copying_effects(track_event):
 def test_bad_effect_requests_change_nothing(track_event):
     options = {"effects": {(1, 0): "Reverb", (2, 0): "Delay"}, "track_event": track_event}
     found = project(**options)
-    for source, target in (((1, 0), (2, 0)), ((0, 0), (0, 1)), ((1, 0), (9, 0)),
-                           ((1, 0), (2, 10))):
+    for source, target in (((1, 0), (2, 0)), ((0, 0), (0, 1)), ((1, 0), (9, 0)), ((1, 0), (2, 10))):
         with pytest.raises(FlpError):
             mixer.copy_effect(found, source, target, move=True)
     with pytest.raises(FlpError, match="empty"):
@@ -586,14 +615,25 @@ def test_an_effect_keeps_its_knobs_and_automation_when_moved():
         return mixer.SETTING.pack(0, control, mixer._address(track, slot), value)
 
     def links(found):
-        return [struct.unpack_from("<I", d, 8)[0] for i, d in found.events
-                if i == ev.AUTOMATION_LINK]
+        return [
+            struct.unpack_from("<I", d, 8)[0] for i, d in found.events if i == ev.AUTOMATION_LINK
+        ]
 
     found = project(effects={(1, 0): "Reverb"})
     volume = setting(0x1FC0, 1, 0, 9000)
-    found.events.append((ev.MIXER_SETTINGS, b"".join([
-        setting(0x1F00, 1, 0, 0), setting(0x1F01, 1, 0, 5120), volume, setting(0x1F01, 2, 3, 12800)
-    ])))
+    found.events.append(
+        (
+            ev.MIXER_SETTINGS,
+            b"".join(
+                [
+                    setting(0x1F00, 1, 0, 0),
+                    setting(0x1F01, 1, 0, 5120),
+                    volume,
+                    setting(0x1F01, 2, 3, 12800),
+                ]
+            ),
+        )
+    )
     targets = [0x70400000 | low for low in (0x8005, 0x1F01, 0x1FC0)]
     for target in targets:  # a parameter, the Mix knob, and the track's volume
         automation.create(found, target, [{"beat": 0, "value": 0}], "x")
@@ -604,11 +644,17 @@ def test_an_effect_keeps_its_knobs_and_automation_when_moved():
     mixer.copy_effect(found, (1, 0), (2, 3), move=True)
     found = reload(found)
     data = payload(found, ev.MIXER_SETTINGS)
-    settings = {mixer.SETTING.unpack(r)[1:3]: mixer.SETTING.unpack(r)[3]
-                for r in ev.split(data, 12)}
+    settings = {
+        mixer.SETTING.unpack(r)[1:3]: mixer.SETTING.unpack(r)[3] for r in ev.split(data, 12)
+    }
     old, new = mixer._address(1, 0), mixer._address(2, 3)
-    assert settings == {(0x1F00, new): 0, (0x1F01, new): 5120, (0x1FC0, old): 9000,
-                        (0x1F00, old): 1, (0x1F01, old): 12800}
+    assert settings == {
+        (0x1F00, new): 0,
+        (0x1F01, new): 5120,
+        (0x1FC0, old): 9000,
+        (0x1F00, old): 1,
+        (0x1F01, old): 12800,
+    }
     assert set(links(found)) == {new << 16 | 0x8005, new << 16 | 0x1F01, targets[2]}
 
     mixer.remove_effect(found, 2, 3)

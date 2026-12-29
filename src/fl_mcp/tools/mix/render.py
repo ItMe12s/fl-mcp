@@ -30,8 +30,11 @@ def run_fl(folder: Path, formats: list[str], out: Path, timeout: float) -> None:
         while process.poll() is None:
             time.sleep(0.5)
             # The window with the progress is normal, only message boxes block
-            boxes = [w.title or w.cls for w in app.list_windows({process.pid})
-                     if w.cls in app.DIALOG_CLASSES]
+            boxes = [
+                w.title or w.cls
+                for w in app.list_windows({process.pid})
+                if w.cls in app.DIALOG_CLASSES
+            ]
             if boxes and boxes == seen:
                 raise RuntimeError(f"The render stopped on a dialog: {', '.join(boxes)}")
             seen = boxes
@@ -78,7 +81,8 @@ def variants(source: Path, what: str, only: list[int] | None) -> dict[str, FlpPr
             copy.set_value(ev.CURRENT_PATTERN, number)
         return made
     known = {
-        index: channel for index, channel in base.channels().items()
+        index: channel
+        for index, channel in base.channels().items()
         if channel["enabled"] and channel["type"] not in (ev.TYPE_AUTOMATION, ev.TYPE_LAYER)
     }
     groups: dict[int, set[int]] = {}
@@ -123,10 +127,14 @@ def _reopen(source: Path) -> str | None:
 
 @tool
 def fl_render(
-    folder: str | None = None, formats: list[Format] | None = None,
+    folder: str | None = None,
+    formats: list[Format] | None = None,
     what: Literal["mix", "mixer_tracks", "channels", "patterns"] = "mix",
-    only: list[int] | None = None, mode: Literal["song", "pattern"] | None = None,
-    close_fl: bool = False, project_path: str | None = None, analyze: bool = True,
+    only: list[int] | None = None,
+    mode: Literal["song", "pattern"] | None = None,
+    close_fl: bool = False,
+    project_path: str | None = None,
+    analyze: bool = True,
     timeout: float = 600,
 ) -> dict:
     """Render the saved project to files and measure them.

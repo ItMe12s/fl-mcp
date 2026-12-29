@@ -11,7 +11,8 @@ def _report(project: FlpProject, channel: int) -> dict:
     # An LFO works without its envelope
     if "envelopes" in sound:
         sound["envelopes"] = {
-            name: envelope for name, envelope in sound["envelopes"].items()
+            name: envelope
+            for name, envelope in sound["envelopes"].items()
             if envelope["enabled"] or envelope.get("lfo_amount") or envelope.get("lfo_cents")
         }
     return {"channel": channel, **sound}

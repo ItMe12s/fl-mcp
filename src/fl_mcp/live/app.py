@@ -64,6 +64,7 @@ def _process_path(pid: int) -> str:
 
 def fl_processes() -> dict[int, str]:
     """Running FL Studio processes as {pid: exe path, empty if it cannot be read}."""
+
     class Entry(ctypes.Structure):  # PROCESSENTRY32W
         _fields_ = [
             ("dwSize", wintypes.DWORD),
@@ -221,7 +222,7 @@ def require_saved() -> None:
     if has_unsaved_changes():
         raise RuntimeError(
             "The open project has unsaved changes. Save it first (fl_save_project, or File > "
-            "Save in FL), or close FL with fl_close and unsaved=\"discard\"."
+            'Save in FL), or close FL with fl_close and unsaved="discard".'
         )
 
 
@@ -269,7 +270,9 @@ def hand_over(path: str | Path) -> None:
     if path.suffix.lower() == ".flp":
         require_saved()
     helper = subprocess.Popen(
-        [str(find_fl_exe()), str(path)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        [str(find_fl_exe()), str(path)],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
     try:

@@ -120,7 +120,8 @@ def command(action: str, *, timeout: float = 2.0, **params: Any) -> Any:
     if before_command:
         before_command()
     request = {
-        "id": uuid4().hex, "action": action,
+        "id": uuid4().hex,
+        "action": action,
         "params": {key: value for key, value in params.items() if value is not None},
     }
     answer = _exchange(request, timeout)

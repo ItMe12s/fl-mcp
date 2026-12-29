@@ -43,7 +43,10 @@ def fl_get_playlist() -> dict:
 
 @tool
 def fl_set_playlist_track(
-    track: int, name: str | None = None, color: str | None = None, mute: bool | None = None,
+    track: int,
+    name: str | None = None,
+    color: str | None = None,
+    mute: bool | None = None,
     solo: bool | None = None,
 ) -> dict:
     """Change a playlist track. Returns what was set.
@@ -70,7 +73,8 @@ def fl_set_playlist_track(
 
 @tool(destroys=True)
 def fl_edit_markers(
-    edits: list[MarkerEdit] | None = None, time_signatures: list[TimeSignature] | None = None,
+    edits: list[MarkerEdit] | None = None,
+    time_signatures: list[TimeSignature] | None = None,
     arrangement: int | None = None,
 ) -> dict:
     """Rename, move or delete time markers, and add or change time signatures. Reloads the
@@ -100,8 +104,12 @@ def fl_edit_markers(
 
 @tool
 def fl_set_group(
-    name: str | None = None, channels: list[int] | None = None, new_name: str | None = None,
-    delete: bool = False, tracks: list[int] | None = None, grouped: bool = True,
+    name: str | None = None,
+    channels: list[int] | None = None,
+    new_name: str | None = None,
+    delete: bool = False,
+    tracks: list[int] | None = None,
+    grouped: bool = True,
     arrangement: int | None = None,
 ) -> dict:
     """Group channels in the channel rack, or group playlist tracks. Reloads the project.
@@ -230,7 +238,8 @@ def fl_go_to_marker(name_or_index: int | str) -> dict:
         here = state["position_beats"]
         command("playlist.next_marker")
         state = wait_for(
-            lambda: command("transport.state"), lambda s, here=here: s["position_beats"] != here,
+            lambda: command("transport.state"),
+            lambda s, here=here: s["position_beats"] != here,
             timeout=0.3,
         )
         seen.append(state["position_beats"])
@@ -241,7 +250,9 @@ def fl_go_to_marker(name_or_index: int | str) -> dict:
         raise RuntimeError(f"Found {len(positions)} positions for {len(names)} markers")
     state = _move(control="play" if playing else None, position_beats=positions[index])
     return {
-        "marker": names[index], "index": index, "position_beats": state["position_beats"],
+        "marker": names[index],
+        "index": index,
+        "position_beats": state["position_beats"],
         "position_seconds": state["position_seconds"],
     }
 

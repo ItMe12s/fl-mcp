@@ -33,8 +33,26 @@ def _ffmpeg(args: list, data: bytes | None = None) -> subprocess.CompletedProces
 
 def make_png(pixels: bytes, width: int, height: int, filters: str) -> bytes:
     """A PNG of raw pixels, four bytes each with blue first."""
-    return _ffmpeg(["-f", "rawvideo", "-pix_fmt", "bgr0", "-s", f"{width}x{height}", "-i", "-",
-                    "-vf", filters, "-f", "image2pipe", "-c:v", "png", "-"], pixels).stdout
+    return _ffmpeg(
+        [
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "bgr0",
+            "-s",
+            f"{width}x{height}",
+            "-i",
+            "-",
+            "-vf",
+            filters,
+            "-f",
+            "image2pipe",
+            "-c:v",
+            "png",
+            "-",
+        ],
+        pixels,
+    ).stdout
 
 
 def probe(path: str | Path) -> tuple[int, int, str]:

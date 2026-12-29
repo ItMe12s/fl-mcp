@@ -38,8 +38,13 @@ def _read_back(path: Path, channels: int) -> array:
 
 
 def loop(
-    source: str | Path, target: str | Path, seconds: float, start_seconds: float = 0.0, *,
-    sample_rate: int | None = None, overwrite: bool = False,
+    source: str | Path,
+    target: str | Path,
+    seconds: float,
+    start_seconds: float = 0.0,
+    *,
+    sample_rate: int | None = None,
+    overwrite: bool = False,
 ) -> dict:
     """Cut a loop of exactly round(seconds * rate) frames without a click at the seam."""
     target = _check_target(target, [source], overwrite, GAPLESS)
@@ -108,8 +113,14 @@ def loop(
         if len(written) != len(out):
             raise RuntimeError(f"Encoded {len(written) // channels} frames instead of {frames}")
     return {
-        "path": str(target), "seconds": frames / rate, "frames": frames, "sample_rate": rate,
-        "method": method, "shift_ms": round(shift / rate * 1000, 2),
-        "seam_jump_before": round(before, 4), "seam_jump_after": round(_jump(written, channels), 4),
-        "usual_step": round(usual, 4), "warnings": warnings,
+        "path": str(target),
+        "seconds": frames / rate,
+        "frames": frames,
+        "sample_rate": rate,
+        "method": method,
+        "shift_ms": round(shift / rate * 1000, 2),
+        "seam_jump_before": round(before, 4),
+        "seam_jump_after": round(_jump(written, channels), 4),
+        "usual_step": round(usual, 4),
+        "warnings": warnings,
     }

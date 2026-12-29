@@ -64,10 +64,21 @@ def _build(size: int, item: int, position: int, length: int, track: int, muted: 
     is_pattern = item > ev.PATTERN_ITEM
     # FL writes "untrimmed" as all ones for pattern clips and as -1.0 for channel clips
     untrimmed = UNTRIMMED if is_pattern else number(struct.pack("<f", -1.0))
-    clip = bytearray(CLIP.pack(
-        position, ev.PATTERN_ITEM, item, length, MAX_TRACK - track, 0, 120,
-        FLAGS | (MUTED if muted else 0), COLOR, untrimmed, untrimmed,
-    ))
+    clip = bytearray(
+        CLIP.pack(
+            position,
+            ev.PATTERN_ITEM,
+            item,
+            length,
+            MAX_TRACK - track,
+            0,
+            120,
+            FLAGS | (MUTED if muted else 0),
+            COLOR,
+            untrimmed,
+            untrimmed,
+        )
+    )
     clip += struct.pack("<I16xfI", 0, 0.0 if is_pattern else 1.0, 0)
     if size >= 80:
         clip += struct.pack("<4xd8x", 1.0)
@@ -124,8 +135,11 @@ def read(project: FlpProject, arrangement: int | None = None) -> list[dict]:
     for name, clip in _named(project, project.arrangement(arrangement)).items():
         position, _, item, length, _, _, _, flags, _, _, _ = CLIP.unpack_from(clip)
         entry = {
-            "clip": name, "track": int(name.split("@")[0]), "start_beat": position / project.ppq,
-            "length_beats": length / project.ppq, "mute": bool(flags & MUTED),
+            "clip": name,
+            "track": int(name.split("@")[0]),
+            "start_beat": position / project.ppq,
+            "length_beats": length / project.ppq,
+            "mute": bool(flags & MUTED),
         }
         if item > ev.PATTERN_ITEM:
             pattern = item - ev.PATTERN_ITEM
@@ -166,8 +180,14 @@ def grouped(clips: list[dict]) -> list[dict]:
 def _single(value: float) -> int | float:
     """The fewest decimals that give the same 32 bit float, which tension is stored as."""
     stored = struct.pack("<f", value)
-    return next((notes.short(value, d) for d in range(1, 10)
-                 if struct.pack("<f", round(value, d)) == stored), value)
+    return next(
+        (
+            notes.short(value, d)
+            for d in range(1, 10)
+            if struct.pack("<f", round(value, d)) == stored
+        ),
+        value,
+    )
 
 
 def point_rows(points: list[dict]) -> list[list]:
@@ -203,8 +223,13 @@ def _track(track: int) -> int:
     return track
 
 
-def _resolve(project: FlpProject, spec: dict, known: dict[int, dict], patterns: dict[int, str],
-             beats: Callable[[int], float]) -> tuple[int, float]:
+def _resolve(
+    project: FlpProject,
+    spec: dict,
+    known: dict[int, dict],
+    patterns: dict[int, str],
+    beats: Callable[[int], float],
+) -> tuple[int, float]:
     """Playlist item and default length in beats of one new clip. `known` are the channels,
     where an audio channel made here is added; `beats` gives a pattern's length."""
     sources = [key for key in ("pattern", "channel", "audio_file") if spec.get(key) is not None]
@@ -256,7 +281,11 @@ def add(project: FlpProject, specs: list[dict], arrangement: int | None = None) 
         while project.ticks(end - start) > 0:
             part = min(full - offset, end - start) if repeats else length
             clip = _build(
-                size, item, project.ticks(start), project.ticks(part, "Length", 1), track,
+                size,
+                item,
+                project.ticks(start),
+                project.ticks(part, "Length", 1),
+                track,
                 spec.get("mute", False),
             )
             clip += extra
@@ -306,8 +335,9 @@ def _offset(clip: bytearray, unit: float) -> float | None:
     return start / unit if start >= 0 else None
 
 
-def _pick(project: FlpProject, arrangement: int | None,
-          names: list[str]) -> tuple[int, list[bytearray], list[bytearray]]:
+def _pick(
+    project: FlpProject, arrangement: int | None, names: list[str]
+) -> tuple[int, list[bytearray], list[bytearray]]:
     """The arrangement's number, its clips, and the named ones among them."""
     _editable_size(project)
     arrangement = project.arrangement(arrangement)
@@ -364,16 +394,18 @@ def remove(project: FlpProject, names: list[str], arrangement: int | None = None
     _store(project, arrangement, _without(clips, picked))
 
 
-def split(project: FlpProject, name: str, beats: list[float],
-          arrangement: int | None = None) -> list[str]:
+def split(
+    project: FlpProject, name: str, beats: list[float], arrangement: int | None = None
+) -> list[str]:
     """Cut a clip at these positions on the playlist. Returns the names of the parts."""
     arrangement, clips, [clip] = _pick(project, arrangement, [name])
     start = number(clip[:4])
     end = start + number(clip[8:12])
     cuts = sorted({project.ticks(beat, "Cut") for beat in beats})
     if not cuts or cuts[0] <= start or cuts[-1] >= end:
-        raise FlpError(f"Cuts must be inside {name}, {start / project.ppq:g} to "
-                       f"{end / project.ppq:g}")
+        raise FlpError(
+            f"Cuts must be inside {name}, {start / project.ppq:g} to {end / project.ppq:g}"
+        )
     known = project.channels()
     offset = _offset(clip, _trim_unit(project, number(clip[6:8]), known)) or 0.0
     parts = []
@@ -415,13 +447,15 @@ def grouped_tracks(project: FlpProject, arrangement: int | None = None) -> list[
     """Tracks that are grouped under the track above them."""
     records = _tracks(project, project.arrangement(arrangement))
     return [
-        track for track, k in enumerate(records, 1)
+        track
+        for track, k in enumerate(records, 1)
         if len(project.events[k][1]) > GROUPED and project.events[k][1][GROUPED]
     ]
 
 
-def group_tracks(project: FlpProject, tracks: list[int], grouped: bool,
-                 arrangement: int | None = None) -> None:
+def group_tracks(
+    project: FlpProject, tracks: list[int], grouped: bool, arrangement: int | None = None
+) -> None:
     """Group tracks under the one above, or take them out. The byte was derived from FL's
     demos: set on the indented tracks under a named one, never on track 1."""
     records = _tracks(project, project.arrangement(arrangement))

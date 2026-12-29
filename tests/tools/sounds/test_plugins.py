@@ -21,7 +21,9 @@ NAMES = ["Drive", "Mix", "Mix", *[""] * 4236, "Stereo  Wide"]
 def fl(monkeypatch):
     """One instrument on channel 1 and the same plugin on track 3, slot 9."""
     state = SimpleNamespace(
-        values={(1, -1): {0: 0.25, 1: 0.5}, (3, 9): {0: 0.25, 1: 0.5}}, preset=4, writes=[],
+        values={(1, -1): {0: 0.25, 1: 0.5}, (3, 9): {0: 0.25, 1: 0.5}},
+        preset=4,
+        writes=[],
         safe=True,
     )
 
@@ -52,11 +54,18 @@ def fl(monkeypatch):
     patch(device, getLinkedValue=lambda _: 1.0, getLinkedValueString=lambda _: "100%")
     patch(general, safeToEdit=lambda: state.safe)
     patch(
-        plugins, isValid=lambda i, s=-1, g=False: g and (i, s) in state.values,
-        getPluginName=lambda i, s, user, g: "Serum", getParamCount=lambda *_: len(NAMES),
-        getParamName=lambda i, *_: NAMES[i], getParamValue=value, setParamValue=set_value,
+        plugins,
+        isValid=lambda i, s=-1, g=False: g and (i, s) in state.values,
+        getPluginName=lambda i, s, user, g: "Serum",
+        getParamCount=lambda *_: len(NAMES),
+        getParamName=lambda i, *_: NAMES[i],
+        getParamValue=value,
+        setParamValue=set_value,
         getParamValueString=lambda i, index, slot, pickup, g: f"{value(i, index, slot, g):.0%}",
-        getName=name, getPresetCount=lambda *_: 100, nextPreset=step(1), prevPreset=step(-1),
+        getName=name,
+        getPresetCount=lambda *_: 100,
+        nextPreset=step(1),
+        prevPreset=step(-1),
     )
     return state
 
@@ -152,8 +161,11 @@ def test_nothing_is_written_while_fl_is_unsafe_to_edit(fl):
 @pytest.mark.parametrize(
     "edits",
     [
-        [], [{"parameter": 0, "value": 1.1}], [{"parameter": 0, "value": float("nan")}],
-        [{"parameter": 0, "value": True}], [{"parameter": True, "value": 0.5}],
+        [],
+        [{"parameter": 0, "value": 1.1}],
+        [{"parameter": 0, "value": float("nan")}],
+        [{"parameter": 0, "value": True}],
+        [{"parameter": True, "value": 0.5}],
     ],
 )
 def test_bad_values_never_reach_fl(bridge, edits):

@@ -20,8 +20,16 @@ ENVELOPE = 218  # one per target, in this order
 GLIDE = 221
 
 TARGETS = ("pan", "volume", "cutoff", "resonance", "pitch")
-FILTERS = ("fast_lowpass", "lowpass", "bandpass", "highpass", "bandstop", "lowpass_x2",
-           "svf_lowpass", "svf_lowpass_x2")
+FILTERS = (
+    "fast_lowpass",
+    "lowpass",
+    "bandpass",
+    "highpass",
+    "bandstop",
+    "lowpass_x2",
+    "svf_lowpass",
+    "svf_lowpass_x2",
+)
 ARP = ("off", "up", "down", "up_down", "up_down_sticky", "random")
 LFO_SHAPES = ("sine", "triangle", "pulse")
 ECHO_BEAT = 192
@@ -44,8 +52,16 @@ def _from_ms(ms: float) -> int:
 class _Number:
     """A stored number, shown divided by `full` and limited to low..high."""
 
-    def __init__(self, event: int, at: int, layout: str = "<i", full: float = 1,
-                 low: float = 0, high: float = 1, zero: int = 0) -> None:
+    def __init__(
+        self,
+        event: int,
+        at: int,
+        layout: str = "<i",
+        full: float = 1,
+        low: float = 0,
+        high: float = 1,
+        zero: int = 0,
+    ) -> None:
         self.event, self.at, self.layout = event, at, layout
         self.full, self.low, self.high, self.zero = full, low, high, zero
 
@@ -174,9 +190,8 @@ def _find_copy(state: bytes) -> int | None:
     times = [field.at for field in ENVELOPE_FIELDS.values() if isinstance(field, _Time)]
 
     def is_envelope(at: int) -> bool:
-        return (
-            struct.unpack_from("<i", state, at + ENABLED.at)[0] in (-1, 0, 1)
-            and all(100 <= struct.unpack_from("<i", state, at + t)[0] <= 65536 for t in times)
+        return struct.unpack_from("<i", state, at + ENABLED.at)[0] in (-1, 0, 1) and all(
+            100 <= struct.unpack_from("<i", state, at + t)[0] <= 65536 for t in times
         )
 
     # Close to the start in all of them, while a sampler plugin's state can hold megabytes
@@ -223,9 +238,9 @@ class _Sound:
                 end = self.copy_at + ENVELOPE_SIZE * len(TARGETS)
                 self.envelopes = ev.split(state[self.copy_at : end], ENVELOPE_SIZE)
                 start = end + FILTER_IN_COPY
-                self.data[ev.CHANNEL_LEVELS][FILTER_AT : FILTER_AT + FILTER_SIZE] = (
-                    state[start : start + FILTER_SIZE]
-                )
+                self.data[ev.CHANNEL_LEVELS][FILTER_AT : FILTER_AT + FILTER_SIZE] = state[
+                    start : start + FILTER_SIZE
+                ]
 
     def store(self) -> None:
         def put(k: int, data: bytes) -> None:
@@ -260,8 +275,10 @@ def read(project: FlpProject, channel: int) -> dict:
     if sound.has_envelopes:
         out["envelopes"] = {
             target: {"enabled": _raw(data, ENABLED) != 0}
-            | {name: field.show(_raw(data, field))
-               for name, field in _envelope_fields(target).items()}
+            | {
+                name: field.show(_raw(data, field))
+                for name, field in _envelope_fields(target).items()
+            }
             for target, data in zip(TARGETS, sound.envelopes, strict=True)
         }
     return out
@@ -295,8 +312,9 @@ def write(project: FlpProject, channel: int, settings: dict) -> None:
     if stretch is not None:
         if not 0.1 <= stretch <= 10:
             raise FlpError(f"stretch must be from 0.1 to 10, got {stretch}")
-        struct.pack_into("<i", sound.data[SAMPLER], STRETCH_MULTIPLIER.at,
-                         round(math.log2(stretch) * 10000))
+        struct.pack_into(
+            "<i", sound.data[SAMPLER], STRETCH_MULTIPLIER.at, round(math.log2(stretch) * 10000)
+        )
     if stretch is not None or "stretch_pitch_cents" in settings:
         # Mode 0 resamples, which would change pitch with length and ignore the pitch setting
         struct.pack_into("<i", sound.data[SAMPLER], STRETCH_MODE.at, 1)

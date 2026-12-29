@@ -113,14 +113,23 @@ def test_writing_what_was_read_reads_the_same():
 @pytest.mark.parametrize(
     "settings",
     [
-        {"nope": 1}, {"envelopes": {"volum": {"attack_ms": 1}}},
-        {"envelopes": {"volume": {"atack_ms": 1}}}, {"envelopes": {"volume": {"attack_ms": -1}}},
+        {"nope": 1},
+        {"envelopes": {"volum": {"attack_ms": 1}}},
+        {"envelopes": {"volume": {"atack_ms": 1}}},
+        {"envelopes": {"volume": {"attack_ms": -1}}},
         {"envelopes": {"volume": {"attack_ms": 64001}}},
         {"envelopes": {"volume": {"attack_ms": float("nan")}}},
-        {"envelopes": {"volume": {"sustain": 1.01}}}, {"envelopes": {"volume": {"amount": -1.01}}},
-        {"envelopes": {"volume": {"lfo_shape": "saw"}}}, {"filter_type": "allpass"},
-        {"filter_cutoff": 1.5}, {"echo_count": 11}, {"echo_beats": 0}, {"arp_octaves": 0},
-        {"stretch": 0.05}, {"stretch": 11}, {"stretch_pitch_cents": 1201},
+        {"envelopes": {"volume": {"sustain": 1.01}}},
+        {"envelopes": {"volume": {"amount": -1.01}}},
+        {"envelopes": {"volume": {"lfo_shape": "saw"}}},
+        {"filter_type": "allpass"},
+        {"filter_cutoff": 1.5},
+        {"echo_count": 11},
+        {"echo_beats": 0},
+        {"arp_octaves": 0},
+        {"stretch": 0.05},
+        {"stretch": 11},
+        {"stretch_pitch_cents": 1201},
     ],
 )
 def test_a_bad_first_setting_changes_nothing(settings):
@@ -191,8 +200,10 @@ def test_a_classic_generator_is_changed_in_the_channel_and_in_its_state():
 
 def test_pitch_amounts_are_cents():
     out = written({"envelopes": {"pitch": {"amount_cents": -4800, "lfo_cents": 4800}}})
-    assert (out["envelopes"]["pitch"]["amount_cents"],
-            out["envelopes"]["pitch"]["lfo_cents"]) == (-4800, 4800)
+    assert (out["envelopes"]["pitch"]["amount_cents"], out["envelopes"]["pitch"]["lfo_cents"]) == (
+        -4800,
+        4800,
+    )
     assert "amount" not in out["envelopes"]["pitch"]
     for bad in ({"amount_cents": 4801}, {"lfo_cents": -4801}, {"amount": 0.5}):
         with pytest.raises(FlpError):

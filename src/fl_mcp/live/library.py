@@ -36,9 +36,14 @@ def _pick(items: Iterator[Item], query: str) -> list[Item]:
     words = query.lower().split()
     wanted = query.lower().strip()
     found = [i for i in items if all(word in f"{i.folder}/{i.name}".lower() for word in words)]
-    return sorted(found, key=lambda i: (
-        i.name.lower() != wanted, not i.name.lower().startswith(wanted), i.name.lower()
-    ))
+    return sorted(
+        found,
+        key=lambda i: (
+            i.name.lower() != wanted,
+            not i.name.lower().startswith(wanted),
+            i.name.lower(),
+        ),
+    )
 
 
 def _fst(base: Path) -> Iterator[tuple[str, str, Path]]:
@@ -107,8 +112,9 @@ def _browser_folders() -> Iterator[Path]:
         try:
             key = rf"Software\Image-Line\{version}\Search paths"
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as handle:
-                values = [winreg.EnumValue(handle, i)[1]
-                          for i in range(winreg.QueryInfoKey(handle)[1])]
+                values = [
+                    winreg.EnumValue(handle, i)[1] for i in range(winreg.QueryInfoKey(handle)[1])
+                ]
         except OSError:
             continue
         for value in values:  # each looks like "C:\Folder\",number

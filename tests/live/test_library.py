@@ -28,11 +28,13 @@ def installed(monkeypatch, tmp_path):
         f"{database}/Installed/Generators/VST/Sytrus.fst",
         f"{database}/Installed/Generators/VST3/Serum (x64).fst",
         f"{database}/Effects/Reverb/Fruity Reeverb 2.fst",
-        f"{database}/Generators/Synth/Sytrus.fst", f"{database}/Generators/Synth/Sytrus Lite.fst",
+        f"{database}/Generators/Synth/Sytrus.fst",
+        f"{database}/Generators/Synth/Sytrus Lite.fst",
         "program/Data/Patches/Channel presets/Bass/Warm Bass.fst",
         "user/FL Studio/Presets/Plugin presets/Generators/Sytrus/Warm Pad.fst",
         "program/Data/Patches/Packs/Drums/Kicks/Kick 1.wav",
-        "program/Data/Patches/Packs/Drums/Snare.OGG", "program/Data/Patches/Packs/Drums/notes.txt",
+        "program/Data/Patches/Packs/Drums/Snare.OGG",
+        "program/Data/Patches/Packs/Drums/notes.txt",
     )
     return tmp_path
 

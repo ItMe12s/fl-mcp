@@ -11,8 +11,10 @@ from fl_mcp.tools.session import transport, windows
 MAIN = Window(1, 10, app.MAIN_CLASS, "song.flp - FL Studio", True)
 MENU = Window(90, 10, ui.MENU_CLASS, "", True)
 CHILDREN = [
-    (20, "TPluginForm", "\ue123 Bass (Master)"), (21, "TPluginForm", "Bass (Master)"),
-    (22, "TFXForm", ""), (23, "TQuickBtn", "a button"),
+    (20, "TPluginForm", "\ue123 Bass (Master)"),
+    (21, "TPluginForm", "Bass (Master)"),
+    (22, "TFXForm", ""),
+    (23, "TQuickBtn", "a button"),
 ]
 BOXES = {1: (0, 0, 2000, 1000), 20: (100, 200, 1100, 700), 90: (300, 300, 500, 600)}
 
@@ -78,7 +80,11 @@ def screen(monkeypatch):
 def test_windows_are_listed_by_clean_and_different_names(screen):
     screen.top.insert(0, MENU)
     assert [form.name for form in ui.forms()] == [
-        "menu", "Bass (Master)", "Bass (Master) #2", "Mixer", "main"
+        "menu",
+        "Bass (Master)",
+        "Bass (Master) #2",
+        "Mixer",
+        "main",
     ]
     assert ui.find("bass").hwnd == 20
     assert ui.find("Bass (Master) #2").hwnd == 21
@@ -113,7 +119,9 @@ def test_a_click_counts_in_the_last_picture(screen):
     ui._views[20] = ui.View(40, 30, 2.0)
     ui.click(bass, 10, 20)
     assert screen.sent == [
-        (20, 0x0200, 0, 60, 70), (20, 0x0201, 1, 60, 70), (20, 0x0202, 0, 60, 70)
+        (20, 0x0200, 0, 60, 70),
+        (20, 0x0201, 1, 60, 70),
+        (20, 0x0202, 0, 60, 70),
     ]
     assert screen.pointer == (5, 5)
     with pytest.raises(ValueError, match="outside"):

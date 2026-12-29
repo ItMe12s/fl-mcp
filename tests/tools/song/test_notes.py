@@ -16,12 +16,14 @@ def song(monkeypatch):
 
 
 def test_rows_and_dicts_are_written_mixed_and_read_back(song):
-    notes.fl_write_notes(1, [[60, 0, 1], {"midi": 64, "time": 1, "duration": 1, "slide": True}],
-                         all={"release": 0})
+    notes.fl_write_notes(
+        1, [[60, 0, 1], {"midi": 64, "time": 1, "duration": 1, "slide": True}], all={"release": 0}
+    )
     out = notes.fl_get_notes(1)
     assert out["all"] == {"release": 0.0}
     assert out["notes"] == [
-        [60, 0, 1], {"midi": 64, "time": 1, "duration": 1, "velocity": 0.8, "slide": True}
+        [60, 0, 1],
+        {"midi": 64, "time": 1, "duration": 1, "velocity": 0.8, "slide": True},
     ]
     assert "notes_total" not in out and "continue_from_beat" not in out
     notes.fl_write_notes(1, out["notes"], replace=True, all=out["all"])
@@ -57,9 +59,11 @@ def test_more_than_500_notes_on_one_beat_come_together(song):
 
 
 def test_a_bad_row_saves_nothing(song):
-    for call in (lambda: notes.fl_write_notes(1, [[60, 0]]),
-                 lambda: notes.fl_delete_notes(1, [[60]]),
-                 lambda: notes.fl_write_notes(1, [[60.5, 0, 1]])):
+    for call in (
+        lambda: notes.fl_write_notes(1, [[60, 0]]),
+        lambda: notes.fl_delete_notes(1, [[60]]),
+        lambda: notes.fl_write_notes(1, [[60.5, 0, 1]]),
+    ):
         with pytest.raises(ValueError):
             call()
     assert song.saved == 0

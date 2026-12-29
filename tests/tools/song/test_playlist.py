@@ -68,15 +68,24 @@ def fl(monkeypatch):
 
     fakes = {
         playlist: {
-            "trackCount": lambda: len(song.tracks), "getTrackName": get("name"),
-            "setTrackName": put("name"), "getTrackColor": get("color"),
-            "setTrackColor": put("color"), "isTrackMuted": get("mute"), "muteTrack": toggle("mute"),
-            "isTrackSolo": get("solo"), "soloTrack": toggle("solo"),
+            "trackCount": lambda: len(song.tracks),
+            "getTrackName": get("name"),
+            "setTrackName": put("name"),
+            "getTrackColor": get("color"),
+            "setTrackColor": put("color"),
+            "isTrackMuted": get("mute"),
+            "muteTrack": toggle("mute"),
+            "isTrackSolo": get("solo"),
+            "soloTrack": toggle("solo"),
         },
         arrangement: {
-            "getMarkerName": song.name, "addAutoTimeMarker": song.add, "jumpToMarker": song.jump,
-            "selectionStart": lambda: song.selection[0], "selectionEnd": lambda: song.selection[1],
-            "selectionSet": song.select, "selectionClear": lambda: song.select(-1, -1),
+            "getMarkerName": song.name,
+            "addAutoTimeMarker": song.add,
+            "jumpToMarker": song.jump,
+            "selectionStart": lambda: song.selection[0],
+            "selectionEnd": lambda: song.selection[1],
+            "selectionSet": song.select,
+            "selectionClear": lambda: song.select(-1, -1),
         },
         transport: {
             "isPlaying": lambda: song.playing,
@@ -141,7 +150,8 @@ def test_markers_by_beat_and_seconds(fl):
     assert result["added"][0] == {"name": "Drop", "beat": 16, "seconds": 8}
     assert fl.markers == {0: "Intro", 16 * PPQ: "Drop"}
     assert fl_get_playlist()["markers"] == [
-        {"index": 0, "name": "Intro"}, {"index": 1, "name": "Drop"}
+        {"index": 0, "name": "Intro"},
+        {"index": 1, "name": "Drop"},
     ]
 
 
@@ -155,8 +165,12 @@ def test_adding_onto_a_marker_keeps_it(fl):
 @pytest.mark.parametrize(
     "markers",
     [
-        [], [{"name": "", "beat": 1}], [{"name": "a"}], [{"name": "a", "beat": 1, "seconds": 1}],
-        [{"name": "a", "beat": -1}], [{"name": "a", "beat": 2}, {"name": "b", "seconds": 1}],
+        [],
+        [{"name": "", "beat": 1}],
+        [{"name": "a"}],
+        [{"name": "a", "beat": 1, "seconds": 1}],
+        [{"name": "a", "beat": -1}],
+        [{"name": "a", "beat": 2}, {"name": "b", "seconds": 1}],
     ],
 )
 def test_bad_markers_add_nothing(fl, markers):

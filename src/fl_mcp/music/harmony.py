@@ -35,8 +35,15 @@ def _chord(symbol: int | str) -> tuple[int, int]:
     raise ValueError(f"Cannot read chord {symbol!r}, use 1-7 or numerals like ii, V7, i9")
 
 
-def progression(key: str, scale: str, chords: list[int | str], octave: int = 4,
-                beats: float = 4.0, start: float = 0.0, velocity: float = 0.8) -> list[dict]:
+def progression(
+    key: str,
+    scale: str,
+    chords: list[int | str],
+    octave: int = 4,
+    beats: float = 4.0,
+    start: float = 0.0,
+    velocity: float = 0.8,
+) -> list[dict]:
     """Diatonic chords one after another. The scale decides major or minor, not the letters."""
     if scale not in SCALES:
         raise ValueError(f"Unknown scale {scale!r}, use one of {', '.join(SCALES)}")
@@ -52,14 +59,25 @@ def progression(key: str, scale: str, chords: list[int | str], octave: int = 4,
             midi = base + steps[step] + 12 * octaves
             if not 0 <= midi <= 127:
                 raise ValueError(f"Chord {symbol} leaves the MIDI range, change the octave")
-            notes.append({
-                "midi": midi, "time": start + n * beats, "duration": beats, "velocity": velocity,
-            })
+            notes.append(
+                {
+                    "midi": midi,
+                    "time": start + n * beats,
+                    "duration": beats,
+                    "velocity": velocity,
+                }
+            )
     return notes
 
 
-def humanize(notes: list[dict], velocity: float = 0.06, timing: float = 0.02, swing: float = 0.0,
-             grid: float = 0.25, seed: int | None = None) -> list[dict]:
+def humanize(
+    notes: list[dict],
+    velocity: float = 0.06,
+    timing: float = 0.02,
+    swing: float = 0.0,
+    grid: float = 0.25,
+    seed: int | None = None,
+) -> list[dict]:
     """Copies of the notes with random velocity and timing changes, and swing.
 
     Swing moves notes on every second grid step later, by half a step at 1.0. No note moves

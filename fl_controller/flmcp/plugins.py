@@ -54,8 +54,10 @@ def _parameter(i, index, slot):
     except (RuntimeError, TypeError, ValueError):
         text = ""  # a display text is optional for plugins
     return {
-        "index": i, "name": plugins.getParamName(i, index, slot, True),
-        "value": plugins.getParamValue(i, index, slot, True), "value_text": text,
+        "index": i,
+        "name": plugins.getParamName(i, index, slot, True),
+        "value": plugins.getParamValue(i, index, slot, True),
+        "value_text": text,
     }
 
 
@@ -69,10 +71,13 @@ def list_loaded():
     for track in range(mixer.trackCount() - 1):
         for slot in range(SLOTS):
             if plugins.isValid(track, slot, True):
-                found.append({
-                    "target": f"mixer:{track}:{slot}", "plugin": _name(track, slot),
-                    "name": mixer.getTrackName(track),
-                })
+                found.append(
+                    {
+                        "target": f"mixer:{track}:{slot}",
+                        "plugin": _name(track, slot),
+                        "name": mixer.getTrackName(track),
+                    }
+                )
     return found
 
 
@@ -85,7 +90,10 @@ def get(target, query="", limit=64, start=0):
     matches = [i for i, name in enumerate(names) if name.strip() and wanted in _fold(name)]
     page = matches[start : start + limit]
     result = {
-        "target": target, "plugin": _name(index, slot), **preset(target), "matching": len(matches),
+        "target": target,
+        "plugin": _name(index, slot),
+        **preset(target),
+        "matching": len(matches),
         "parameters": [_parameter(i, index, slot) for i in page],
         "next_start": start + limit if start + limit < len(matches) else None,
     }

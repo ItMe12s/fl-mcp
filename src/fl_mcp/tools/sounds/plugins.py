@@ -117,7 +117,8 @@ def fl_step_preset(target: str, steps: int = 1) -> dict:
     before = command("plugins.preset", target=target, steps=steps, timeout=15)["preset"]
     # A plugin with one preset keeps its name, so an unchanged one is not an error
     wait_for(
-        lambda: command("plugins.preset", target=target), lambda p: p["preset"] != before,
+        lambda: command("plugins.preset", target=target),
+        lambda p: p["preset"] != before,
         timeout=0.5,
     )
     time.sleep(0.1)  # several steps show the names between first

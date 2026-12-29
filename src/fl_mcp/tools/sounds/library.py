@@ -18,8 +18,10 @@ LOAD_TIMEOUT = 30.0
 
 @tool(reads=True)
 def fl_find(
-    kind: Literal["instrument", "effect", "preset", "effect_preset", "sample"], query: str = "",
-    folder: str | None = None, limit: int = 25,
+    kind: Literal["instrument", "effect", "preset", "effect_preset", "sample"],
+    query: str = "",
+    folder: str | None = None,
+    limit: int = 25,
 ) -> dict:
     """Search what is installed: instruments, effects, their presets, audio samples.
     Samples come as folder: file names; join both for the path.
@@ -51,7 +53,7 @@ def fl_find(
 
 
 def _references(presets: list[library.Item]) -> list[str]:
-    """"folder/name", which loading takes; the path for a second preset of the same one."""
+    """Each as "folder/name", which loading takes; the path for a second preset of the same one."""
     seen: set[str] = set()
     found = []
     for item in presets:
@@ -78,7 +80,7 @@ def _add(preset: Path) -> int:
         # A channel appears before its plugin is loaded, and a rename is lost then
         if len(names) > len(before) and names == last:
             # Next to one of the same name any could be the new one: FL selects that
-            fits = [i for i in range(len(names)) if names[:i] + names[i + 1:] == before]
+            fits = [i for i in range(len(names)) if names[:i] + names[i + 1 :] == before]
             chosen = [i for i in fits if len(fits) > 1 and _describe(i)["selected"]]
             return (chosen or fits or [len(before)])[-1]
         last = names
@@ -105,8 +107,12 @@ def _describe(channel: int) -> dict:
 
 @tool
 def fl_add_channel(
-    instrument: str | None = None, sample: str | None = None, clone: int | None = None,
-    name: str | None = None, mixer_track: int | None = None, volume: float | None = None,
+    instrument: str | None = None,
+    sample: str | None = None,
+    clone: int | None = None,
+    name: str | None = None,
+    mixer_track: int | None = None,
+    volume: float | None = None,
     layer: list[int] | None = None,
 ) -> dict:
     """Add a channel: an instrument, a sample, a copy of another channel, or a layer.
@@ -134,14 +140,19 @@ def fl_add_channel(
         index = _add_sample(file, name or file.stem)
     else:
         index = _add(library.resolve_instrument(instrument))
-    changes = {"name": name if instrument or sample else None, "mixer_track": mixer_track,
-               "volume": volume}
+    changes = {
+        "name": name if instrument or sample else None,
+        "mixer_track": mixer_track,
+        "volume": volume,
+    }
     if any(value is not None for value in changes.values()):
         command("channels.set", channel=index, **changes)
     made = wait_for(
         lambda: _describe(index),
-        lambda c: (not name or c["name"] == name)
-        and (mixer_track is None or c["mixer_track"] == mixer_track),
+        lambda c: (
+            (not name or c["name"] == name)
+            and (mixer_track is None or c["mixer_track"] == mixer_track)
+        ),
     )
     made = {"index": index, **listed(made)}
     return made if layer is None else {**made, "layer": list(dict.fromkeys(layer))}
@@ -155,7 +166,9 @@ def _replaced(channel: int) -> dict:
 
 @tool(destroys=True)
 def fl_replace_sound(
-    channel: int, instrument: str | None = None, sample: str | None = None,
+    channel: int,
+    instrument: str | None = None,
+    sample: str | None = None,
     layer: list[int] | None = None,
 ) -> dict:
     """Give a channel another sound. Notes, name, color, volume, pan and mixer track stay. Reloads

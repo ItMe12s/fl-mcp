@@ -12,12 +12,34 @@ SLIDE = 8
 # position, flags, channel, length, key, group, pitch, unknown, release, color, pan, velocity,
 # cutoff, resonance
 NOTE = struct.Struct("<IHHIHHBBBBBBBB")
-FIELDS = {"midi", "time", "duration", "velocity", "pan", "release", "cutoff", "resonance",
-          "pitch_cents", "color", "slide", "group", "byte_17"}
+FIELDS = {
+    "midi",
+    "time",
+    "duration",
+    "velocity",
+    "pan",
+    "release",
+    "cutoff",
+    "resonance",
+    "pitch_cents",
+    "color",
+    "slide",
+    "group",
+    "byte_17",
+}
 ROW = ("midi", "time", "duration", "velocity")
 DEFAULT_VELOCITY = round(0.8 * 128)  # as stored
-DEFAULTS = {"pan": 0.5, "release": 0.5, "cutoff": 0.502, "resonance": 0.502, "pitch_cents": 0,
-            "color": 0, "slide": False, "group": 0, "byte_17": 0}
+DEFAULTS = {
+    "pan": 0.5,
+    "release": 0.5,
+    "cutoff": 0.502,
+    "resonance": 0.502,
+    "pitch_cents": 0,
+    "color": 0,
+    "slide": False,
+    "group": 0,
+    "byte_17": 0,
+}
 
 
 def short(value: float, digits: int = 4) -> int | float:
@@ -114,24 +136,40 @@ def read(project: FlpProject, pattern: int, channel: int) -> list[dict]:
     _check(project, pattern, channel)
     out = []
     for record in _records(project, pattern):
-        (position, flags, owner, length, key, group, pitch, unknown, release, color, pan,
-         velocity, cutoff, resonance) = NOTE.unpack(record)
+        (
+            position,
+            flags,
+            owner,
+            length,
+            key,
+            group,
+            pitch,
+            unknown,
+            release,
+            color,
+            pan,
+            velocity,
+            cutoff,
+            resonance,
+        ) = NOTE.unpack(record)
         if owner == channel:
-            out.append({
-                "midi": key,
-                "time": position / project.ppq,
-                "duration": length / project.ppq,
-                "velocity": round(velocity / 128, 4),
-                "pan": round(pan / 128, 4),
-                "release": round(release / 128, 4),
-                "cutoff": round(cutoff / 255, 4),
-                "resonance": round(resonance / 255, 4),
-                "pitch_cents": (pitch - 120) * 10,
-                "color": color,
-                "slide": bool(flags & SLIDE),
-                "group": group,
-                "byte_17": unknown,  # some notes of FL's demos have one, so it is kept
-            })
+            out.append(
+                {
+                    "midi": key,
+                    "time": position / project.ppq,
+                    "duration": length / project.ppq,
+                    "velocity": round(velocity / 128, 4),
+                    "pan": round(pan / 128, 4),
+                    "release": round(release / 128, 4),
+                    "cutoff": round(cutoff / 255, 4),
+                    "resonance": round(resonance / 255, 4),
+                    "pitch_cents": (pitch - 120) * 10,
+                    "color": color,
+                    "slide": bool(flags & SLIDE),
+                    "group": group,
+                    "byte_17": unknown,  # some notes of FL's demos have one, so it is kept
+                }
+            )
     return out
 
 
@@ -156,8 +194,14 @@ def _pack(project: FlpProject, note: dict, channel: int) -> bytes:
     )
 
 
-def write(project: FlpProject, pattern: int, channel: int, notes: list[dict | list],
-          replace: bool = False, shared: dict | None = None) -> None:
+def write(
+    project: FlpProject,
+    pattern: int,
+    channel: int,
+    notes: list[dict | list],
+    replace: bool = False,
+    shared: dict | None = None,
+) -> None:
     """Add notes to a channel in a pattern, or replace the ones it has there."""
     _check(project, pattern, channel)
     made = [_pack(project, {**(shared or {}), **as_note(note)}, channel) for note in notes]
@@ -170,11 +214,14 @@ def write(project: FlpProject, pattern: int, channel: int, notes: list[dict | li
 def delete(project: FlpProject, pattern: int, channel: int, notes: list[dict | list]) -> int:
     """Delete the notes matching midi and time. Returns how many there were."""
     _check(project, pattern, channel)
-    doomed = {(project.ticks(float(note["time"]), "Note time"), note["midi"])
-              for note in (as_note(note, 2) for note in notes)}
+    doomed = {
+        (project.ticks(float(note["time"]), "Note time"), note["midi"])
+        for note in (as_note(note, 2) for note in notes)
+    }
     records = _records(project, pattern)
     kept = [
-        record for record in records
+        record
+        for record in records
         if number(record[6:8]) != channel
         or (number(record[:4]), number(record[12:14])) not in doomed
     ]
@@ -208,7 +255,8 @@ def rows(notes: list[dict]) -> tuple[list, dict]:
     # Without the properties that are at their default
     notes = [{k: v for k, v in note.items() if DEFAULTS.get(k) != v} for note in notes]
     shared = {
-        key: value for key, value in (notes[0].items() if notes else ())
+        key: value
+        for key, value in (notes[0].items() if notes else ())
         if key not in ROW and all(key in note and note[key] == value for note in notes)
     }
     out = []

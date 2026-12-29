@@ -26,13 +26,17 @@ def fl(monkeypatch):
         s["current"] = copy
 
     fakes = {
-        "patternNumber": lambda: s["current"], "patternMax": lambda: 8,
+        "patternNumber": lambda: s["current"],
+        "patternMax": lambda: 8,
         "getPatternName": lambda i: pattern(i)["name"],
         "getPatternColor": lambda i: pattern(i)["color"],
         "getPatternLength": lambda i: pattern(i)["length"],
-        "isPatternDefault": lambda i: i not in s["used"], "setPatternName": setter("name"),
-        "setPatternColor": setter("color"), "setPatternLength": setter("length"),
-        "jumpToPattern": lambda i: s.update(current=i), "findFirstNextEmptyPat": next_empty,
+        "isPatternDefault": lambda i: i not in s["used"],
+        "setPatternName": setter("name"),
+        "setPatternColor": setter("color"),
+        "setPatternLength": setter("length"),
+        "jumpToPattern": lambda i: s.update(current=i),
+        "findFirstNextEmptyPat": next_empty,
         "clonePattern": clone,
     }
     for name, fn in fakes.items():
@@ -45,7 +49,11 @@ def test_lists_used_and_current(fl):
     found = command("patterns.list")
     assert [(p["index"], p["current"]) for p in found] == [(1, False), (4, True)]
     assert found[0] == {
-        "index": 1, "name": "Drums", "color": "#565148", "length_steps": 16, "current": False
+        "index": 1,
+        "name": "Drums",
+        "color": "#565148",
+        "length_steps": 16,
+        "current": False,
     }
 
 
@@ -77,8 +85,9 @@ def test_a_length_fl_refuses_is_an_error(fl, monkeypatch):
         fl_set_pattern(1, length_steps=32)
 
 
-@pytest.mark.parametrize("bad", [{"length_steps": 0}, {"pattern": 1, "select": False},
-                                 {"pattern": 1, "copy_of": 2}])
+@pytest.mark.parametrize(
+    "bad", [{"length_steps": 0}, {"pattern": 1, "select": False}, {"pattern": 1, "copy_of": 2}]
+)
 def test_arguments(bridge, bad):
     with pytest.raises(ValueError):
         fl_set_pattern(**bad)

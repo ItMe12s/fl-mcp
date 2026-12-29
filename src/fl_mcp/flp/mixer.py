@@ -96,8 +96,9 @@ def remove_effect(project: FlpProject, track: int, slot: int) -> None:
     _links(project, (track, slot), None)
 
 
-def copy_effect(project: FlpProject, source: tuple[int, int], target: tuple[int, int],
-                move: bool) -> None:
+def copy_effect(
+    project: FlpProject, source: tuple[int, int], target: tuple[int, int], move: bool
+) -> None:
     """Copy or move an effect with its settings to an empty slot, both as (track, slot).
 
     What automates the effect moves along, but a copy is not automated.

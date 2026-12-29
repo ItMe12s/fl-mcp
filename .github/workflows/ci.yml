@@ -25,5 +25,6 @@ jobs:
       # Not on the runner image, and the audio tests are skipped without it
       - run: choco install ffmpeg --no-progress -y
       - run: uv sync --locked
+      - run: uv run ruff format --check .
       - run: uv run ruff check .
       - run: uv run pytest -q

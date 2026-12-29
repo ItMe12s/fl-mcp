@@ -71,7 +71,9 @@ def _route(src, dst, other):
     else:
         level = device.getLinkedValue(send_event)
     return {
-        "track": other, "name": mixer.getTrackName(other), "level": level,
+        "track": other,
+        "name": mixer.getTrackName(other),
+        "level": level,
         "level_display": device.getLinkedValueString(send_event),
     }
 
@@ -123,7 +125,8 @@ def track_info(track):
     check_track(track)
     eq = [
         {
-            "band": band, "gain_db": round(mixer.getEqGain(track, band, 1), 2),
+            "band": band,
+            "gain_db": round(mixer.getEqGain(track, band, 1), 2),
             "frequency_hz": round(mixer.getEqFrequency(track, band, 1)),
             "frequency": round(mixer.getEqFrequency(track, band), 4),
             "bandwidth": round(mixer.getEqBandwidth(track, band), 4),
@@ -170,8 +173,19 @@ def tracks_in_use():
 
 @handler("mixer.set")
 def set_track(
-    track, name=None, color=None, volume=None, pan=None, mute=None, solo=None, armed=None,
-    stereo_separation=None, eq=(), reverse_polarity=None, swap_channels=None, slots_enabled=None,
+    track,
+    name=None,
+    color=None,
+    volume=None,
+    pan=None,
+    mute=None,
+    solo=None,
+    armed=None,
+    stereo_separation=None,
+    eq=(),
+    reverse_polarity=None,
+    swap_channels=None,
+    slots_enabled=None,
     select=None,
 ):
     # FL applies some of these after this callback returns: read back with mixer.track

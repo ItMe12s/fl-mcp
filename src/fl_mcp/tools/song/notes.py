@@ -19,7 +19,8 @@ def _change(channel: int, pattern: int | None, change: Callable[[FlpProject, int
         number = project.current_pattern if pattern is None else pattern
         change(project, number)
         return {
-            "channel": channel, "pattern": number,
+            "channel": channel,
+            "pattern": number,
             "notes_now": len(flp_notes.read(project, number, channel)),
             "pattern_beats": flp_notes.pattern_beats(project, number),
         }
@@ -27,8 +28,9 @@ def _change(channel: int, pattern: int | None, change: Callable[[FlpProject, int
     return edit_open_project(run)
 
 
-def _write(channel: int, pattern: int | None, notes: list, replace: bool,
-           shared: dict | None = None) -> dict:
+def _write(
+    channel: int, pattern: int | None, notes: list, replace: bool, shared: dict | None = None
+) -> dict:
     return _change(
         channel, pattern, lambda p, n: flp_notes.write(p, n, channel, notes, replace, shared)
     )
@@ -36,7 +38,9 @@ def _write(channel: int, pattern: int | None, notes: list, replace: bool,
 
 @tool(reads=True)
 def fl_get_notes(
-    channel: int, pattern: int | None = None, from_beat: float | None = None,
+    channel: int,
+    pattern: int | None = None,
+    from_beat: float | None = None,
     to_beat: float | None = None,
 ) -> dict:
     """Read a channel's notes in a pattern. Fails while there are unsaved changes.
@@ -63,8 +67,10 @@ def fl_get_notes(
             cut = bisect_right(ticks, ticks[first])
     shown, shared = flp_notes.rows(notes[first:cut])
     out = {
-        "channel": channel, "pattern": pattern,
-        "pattern_beats": flp_notes.pattern_beats(project, pattern), "notes": shown,
+        "channel": channel,
+        "pattern": pattern,
+        "pattern_beats": flp_notes.pattern_beats(project, pattern),
+        "notes": shown,
     }
     if shared:
         out["all"] = shared
@@ -77,7 +83,10 @@ def fl_get_notes(
 
 @tool
 def fl_write_notes(
-    channel: int, notes: list[list | dict], pattern: int | None = None, replace: bool = False,
+    channel: int,
+    notes: list[list | dict],
+    pattern: int | None = None,
+    replace: bool = False,
     all: dict | None = None,
 ) -> dict:
     """Write notes into a channel. Send all of a channel's notes at once. Reloads the project.
@@ -119,8 +128,9 @@ def fl_write_chords(
     channel: int,
     key: str,
     chords: list[int | str],
-    scale: Literal["major", "minor", "harmonic_minor", "dorian", "phrygian", "lydian",
-                   "mixolydian", "locrian"] = "minor",
+    scale: Literal[
+        "major", "minor", "harmonic_minor", "dorian", "phrygian", "lydian", "mixolydian", "locrian"
+    ] = "minor",
     octave: int = 4,
     beats: float = 4.0,
     start_beat: float = 0.0,
@@ -148,8 +158,13 @@ def fl_write_chords(
 
 @tool
 def fl_humanize(
-    channel: int, velocity: float = 0.06, timing: float = 0.02, swing: float = 0.0,
-    grid: float = 0.25, seed: int | None = None, pattern: int | None = None,
+    channel: int,
+    velocity: float = 0.06,
+    timing: float = 0.02,
+    swing: float = 0.0,
+    grid: float = 0.25,
+    seed: int | None = None,
+    pattern: int | None = None,
 ) -> dict:
     """Vary velocity and timing of a channel's notes, or add swing. Reloads the project.
 
@@ -175,7 +190,9 @@ def fl_humanize(
 
 @tool
 def fl_import_midi(
-    path: str, channels: dict[str, int] | None = None, pattern: int | None = None,
+    path: str,
+    channels: dict[str, int] | None = None,
+    pattern: int | None = None,
     replace: bool = False,
 ) -> dict:
     """Look into a MIDI file, or write its tracks into channels. Reloads the project.
@@ -190,10 +207,17 @@ def fl_import_midi(
     song = midi_file.read_midi(path)
     tracks = song["tracks"]
     if not channels:
-        return {**song, "tracks": [
-            {"track": n, "notes": len(t["notes"]), **{k: v for k, v in t.items() if k != "notes"}}
-            for n, t in enumerate(tracks)
-        ]}
+        return {
+            **song,
+            "tracks": [
+                {
+                    "track": n,
+                    "notes": len(t["notes"]),
+                    **{k: v for k, v in t.items() if k != "notes"},
+                }
+                for n, t in enumerate(tracks)
+            ],
+        }
     joined: dict[int, list[dict]] = {}
     for number, channel in channels.items():
         if not 0 <= int(number) < len(tracks):
@@ -205,7 +229,8 @@ def fl_import_midi(
         for channel, notes in joined.items():
             flp_notes.write(project, number, channel, notes, replace)
         return {
-            "pattern": number, "pattern_beats": flp_notes.pattern_beats(project, number),
+            "pattern": number,
+            "pattern_beats": flp_notes.pattern_beats(project, number),
             "notes_written": {channel: len(notes) for channel, notes in joined.items()},
             "tempo_in_file": song["tempo"],
         }
@@ -215,7 +240,9 @@ def fl_import_midi(
 
 @tool(destroys=True)
 def fl_export_midi(
-    path: str, pattern: int | None = None, channels: list[int] | None = None,
+    path: str,
+    pattern: int | None = None,
+    channels: list[int] | None = None,
     overwrite: bool = False,
 ) -> dict:
     """Write a pattern's notes to a MIDI file, one track per channel. For the whole song use
@@ -234,13 +261,14 @@ def fl_export_midi(
         playable = channel["type"] not in (ev.TYPE_AUDIO, ev.TYPE_AUTOMATION)
         if playable and (channels is None or index in channels):
             # A step has no length of its own
-            notes = [{**n, "duration": n["duration"] or 0.25, "midi": min(n["midi"], 127)}
-                     for n in flp_notes.read(project, pattern, index)]
+            notes = [
+                {**n, "duration": n["duration"] or 0.25, "midi": min(n["midi"], 127)}
+                for n in flp_notes.read(project, pattern, index)
+            ]
             if notes:
                 tracks.append({"name": channel["name"], "notes": notes})
     if not tracks:
         raise ValueError(f"Pattern {pattern} has no notes in these channels")
-    signature = (project.value(ev.TIMESIG_NUM, 4),
-                 project.value(ev.TIMESIG_DEN, 4))
+    signature = (project.value(ev.TIMESIG_NUM, 4), project.value(ev.TIMESIG_DEN, 4))
     file = midi_file.write_midi(path, tracks, project.tempo, signature, overwrite=overwrite)
     return {"path": str(file), "pattern": pattern, "tracks": [t["name"] for t in tracks]}

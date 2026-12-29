@@ -53,7 +53,9 @@ class Point(TypedDict):
 
 @tool(reads=True)
 def fl_get_clips(
-    arrangement: int | None = None, track: int | None = None, from_beat: float | None = None,
+    arrangement: int | None = None,
+    track: int | None = None,
+    from_beat: float | None = None,
     to_beat: float | None = None,
 ) -> dict:
     """List the playlist's clips, patterns and arrangements. Fails while there are unsaved
@@ -71,7 +73,8 @@ def fl_get_clips(
     project = read_open_project()
     index = project.arrangement(arrangement)
     found = [
-        clip for clip in playlist.read(project, index)
+        clip
+        for clip in playlist.read(project, index)
         if (track is None or clip["track"] == track)
         and (from_beat is None or clip["start_beat"] + clip["length_beats"] > from_beat)
         and (to_beat is None or clip["start_beat"] < to_beat)
@@ -96,8 +99,11 @@ def fl_get_clips(
         "layers": flp_channels.layers(project),
         "grouped_tracks": playlist.grouped_tracks(project, index),
         "patterns": [
-            {"pattern": n, "name": name,
-             "length_beats": notes.short(notes.pattern_beats(project, n))}
+            {
+                "pattern": n,
+                "name": name,
+                "length_beats": notes.short(notes.pattern_beats(project, n)),
+            }
             for n, name in project.patterns().items()
         ],
     }
@@ -159,8 +165,14 @@ def _need(name: str, value: int | None, high: int) -> int:
     return value
 
 
-def _rec_id(control: str, channel: int | None, mixer_track: int | None, slot: int | None,
-            param: int | None, eq_band: int | None) -> int:
+def _rec_id(
+    control: str,
+    channel: int | None,
+    mixer_track: int | None,
+    slot: int | None,
+    param: int | None,
+    eq_band: int | None,
+) -> int:
     if control in _GLOBAL:
         return _GLOBAL[control]
     if (channel is None) == (mixer_track is None):
@@ -185,8 +197,20 @@ def _rec_id(control: str, channel: int | None, mixer_track: int | None, slot: in
 
 @tool
 def fl_add_automation(
-    control: Literal["volume", "pan", "pitch", "cutoff", "resonance", "stereo", "eq_gain",
-                     "eq_frequency", "eq_bandwidth", "plugin", "tempo", "master_volume"],
+    control: Literal[
+        "volume",
+        "pan",
+        "pitch",
+        "cutoff",
+        "resonance",
+        "stereo",
+        "eq_gain",
+        "eq_frequency",
+        "eq_bandwidth",
+        "plugin",
+        "tempo",
+        "master_volume",
+    ],
     points: list[Point | list],
     track: int,
     channel: int | None = None,
@@ -221,16 +245,22 @@ def fl_add_automation(
     """
     points = [playlist.as_point(point) for point in points]
     target = _rec_id(control, channel, mixer_track, slot, param, eq_band)
-    owner = "" if control in _GLOBAL else (
-        f"Channel {channel} " if channel is not None else f"Mixer {mixer_track} "
+    owner = (
+        ""
+        if control in _GLOBAL
+        else (f"Channel {channel} " if channel is not None else f"Mixer {mixer_track} ")
     )
 
     def change(project: FlpProject) -> dict:
         if channel is not None:
             project.channel_block(channel)
         made = automation.create(project, target, points, name or f"{owner}{control}")
-        spec = {"channel": made, "track": track, "start_beat": start_beat,
-                "length_beats": length_beats}
+        spec = {
+            "channel": made,
+            "track": track,
+            "start_beat": start_beat,
+            "length_beats": length_beats,
+        }
         return {"channel": made, "clip": playlist.add(project, [spec], arrangement)[0]}
 
     return edit_open_project(change)
@@ -246,16 +276,22 @@ def fl_get_automation(channel: int | None = None) -> dict:
     """
     project = read_open_project()
     known = project.channels()
-    wanted = [channel] if channel is not None else [
-        index for index, found in known.items() if found["type"] == TYPE_AUTOMATION
-    ]
-    return {"automation": [
-        {
-            "channel": index, "points": playlist.point_rows(automation.points(project, index)),
-            "name": known[index]["name"], "rec_event_ids": automation.targets(project, index),
-        }
-        for index in wanted
-    ]}
+    wanted = (
+        [channel]
+        if channel is not None
+        else [index for index, found in known.items() if found["type"] == TYPE_AUTOMATION]
+    )
+    return {
+        "automation": [
+            {
+                "channel": index,
+                "points": playlist.point_rows(automation.points(project, index)),
+                "name": known[index]["name"],
+                "rec_event_ids": automation.targets(project, index),
+            }
+            for index in wanted
+        ]
+    }
 
 
 @tool
@@ -305,9 +341,12 @@ def fl_set_arrangement(
 
 @tool(destroys=True)
 def fl_delete(
-    clips: list[str] | None = None, patterns: list[int] | None = None,
-    channels: list[int] | None = None, effects: list[dict] | None = None,
-    arrangement: int | None = None, markers: list[int] | None = None,
+    clips: list[str] | None = None,
+    patterns: list[int] | None = None,
+    channels: list[int] | None = None,
+    effects: list[dict] | None = None,
+    arrangement: int | None = None,
+    markers: list[int] | None = None,
 ) -> dict:
     """Delete clips, patterns, channels, mixer effects and time markers. Reloads the project.
 

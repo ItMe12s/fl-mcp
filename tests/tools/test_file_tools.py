@@ -68,9 +68,11 @@ def test_chords_and_humanize(song):
 @pytest.mark.parametrize(
     "call",
     [
-        lambda: notes.fl_write_notes(1, []), lambda: notes.fl_write_notes(7, [note()]),
+        lambda: notes.fl_write_notes(1, []),
+        lambda: notes.fl_write_notes(7, [note()]),
         lambda: notes.fl_write_notes(1, [note(), note(200)]),
-        lambda: notes.fl_delete_notes(1, [note()]), lambda: notes.fl_humanize(1),
+        lambda: notes.fl_delete_notes(1, [note()]),
+        lambda: notes.fl_humanize(1),
         lambda: notes.fl_write_chords(1, "H", [1]),
     ],
 )
@@ -87,10 +89,15 @@ def test_pattern_zero_is_refused(song):
 
 def test_midi_is_imported_into_channels_and_exported(song, tmp_path):
     source = tmp_path / "in.mid"
-    midi_file.write_midi(source, [
-        {"name": "a", "notes": [note(60, 0, velocity=0.8)]},
-        {"name": "b", "notes": [note(72, 2, velocity=0.8)]},
-    ], 100, (4, 4))
+    midi_file.write_midi(
+        source,
+        [
+            {"name": "a", "notes": [note(60, 0, velocity=0.8)]},
+            {"name": "b", "notes": [note(72, 2, velocity=0.8)]},
+        ],
+        100,
+        (4, 4),
+    )
     listed = notes.fl_import_midi(str(source))
     numbers = {t["name"]: str(t["track"]) for t in listed["tracks"] if t["notes"]}
     assert song.saved == 0
@@ -103,7 +110,8 @@ def test_midi_is_imported_into_channels_and_exported(song, tmp_path):
     assert exported["tracks"] == ["Lead"]
     back = midi_file.read_midi(exported["path"])
     assert [(n["midi"], n["time"]) for t in back["tracks"] for n in t["notes"]] == [
-        (60, 0), (72, 2)
+        (60, 0),
+        (72, 2),
     ]
     with pytest.raises(ValueError, match="no notes"):
         notes.fl_export_midi(str(tmp_path / "none.mid"), pattern=9)
@@ -139,12 +147,14 @@ def test_an_audio_file_becomes_a_channel_with_its_length(song, monkeypatch, tmp_
     [
         lambda: clips.fl_add_clips([]),
         lambda: clips.fl_add_clips([{"pattern": 7, "track": 1, "start_beat": 0}]),
-        lambda: clips.fl_edit_clips([{"clip": "9@0", "track": 1}]), lambda: clips.fl_edit_clips([]),
+        lambda: clips.fl_edit_clips([{"clip": "9@0", "track": 1}]),
+        lambda: clips.fl_edit_clips([]),
         lambda: clips.fl_set_automation(0, [{"beat": 0, "value": 0}]),
         lambda: clips.fl_add_automation("volume", [{"beat": 0, "value": 0}], 1),
         lambda: clips.fl_add_automation("volume", [{"beat": 0, "value": 0}], 1, channel=9),
         lambda: clips.fl_add_automation("volume", [{"beat": 0, "value": 0}], 501, channel=0),
-        lambda: clips.fl_delete(), lambda: clips.fl_delete(channels=[0, 1]),
+        lambda: clips.fl_delete(),
+        lambda: clips.fl_delete(channels=[0, 1]),
         lambda: clips.fl_delete(patterns=[1], channels=[9]),
         lambda: clips.fl_delete(effects=[{"track": 1, "slot": 5}]),
         lambda: clips.fl_set_arrangement(empty=True),
@@ -192,10 +202,14 @@ def test_control_ids(args, rec_id):
 @pytest.mark.parametrize(
     "args",
     [
-        ("volume", None, None, None, None, None), ("volume", 0, 1, None, None, None),
-        ("stereo", 0, None, None, None, None), ("pitch", None, 1, None, None, None),
-        ("plugin", None, 1, None, 0, None), ("plugin", 0, None, None, None, None),
-        ("eq_gain", None, 1, None, None, 3), ("volume", None, 127, None, None, None),
+        ("volume", None, None, None, None, None),
+        ("volume", 0, 1, None, None, None),
+        ("stereo", 0, None, None, None, None),
+        ("pitch", None, 1, None, None, None),
+        ("plugin", None, 1, None, 0, None),
+        ("plugin", 0, None, None, None, None),
+        ("eq_gain", None, 1, None, None, 3),
+        ("volume", None, 127, None, None, None),
     ],
 )
 def test_controls_that_do_not_exist_are_refused(args):
@@ -223,8 +237,11 @@ def test_delete_takes_patterns_channels_and_effects(song):
 
 def test_set_sound_reports_the_envelopes_in_use(song):
     out = sound.fl_set_sound(1, {"envelopes": {"volume": {"attack_ms": 100}}, "echo": 0.5})
-    assert out == {"channel": 1, "echo": 0.5,
-                   "envelopes": {"volume": {"enabled": True, "attack_ms": 100}}}
+    assert out == {
+        "channel": 1,
+        "echo": 0.5,
+        "envelopes": {"volume": {"enabled": True, "attack_ms": 100}},
+    }
     out = sound.fl_set_sound(1, {"envelopes": {"pitch": {"lfo_cents": 100}}})
     assert out == {"channel": 1, "envelopes": {"pitch": {"lfo_cents": 100}}}
     assert list(sound.fl_get_sound(1)["envelopes"]) == ["volume", "pitch"]
@@ -233,7 +250,9 @@ def test_set_sound_reports_the_envelopes_in_use(song):
 @pytest.mark.parametrize(
     "settings",
     [
-        {}, {"echo": 0.5, "nope": 1}, {"echo": 0.5, "envelopes": {"volume": {"attack_ms": -1}}},
+        {},
+        {"echo": 0.5, "nope": 1},
+        {"echo": 0.5, "envelopes": {"volume": {"attack_ms": -1}}},
         {"stretch_pitch_cents": 5000},
     ],
 )
@@ -253,8 +272,9 @@ def test_move_effect(song, monkeypatch, to_slot, expected):
 
 
 def test_move_effect_to_a_full_track_is_refused(song, monkeypatch):
-    monkeypatch.setattr(sound, "command", lambda action, track: {
-        "effects": [{"slot": n} for n in range(10)]})
+    monkeypatch.setattr(
+        sound, "command", lambda action, track: {"effects": [{"slot": n} for n in range(10)]}
+    )
     with pytest.raises(ValueError, match="no empty slot"):
         sound.fl_move_effect(1, 0, 2)
     assert song.saved == 0
@@ -287,14 +307,21 @@ def test_cloning_names_the_copy_in_the_file(song, rack):
     assert out["name"] == "Lead 2"
     assert [action for action, _ in rack] == ["channels.list"]
     library.fl_add_channel(clone=0, volume=0.5)
-    assert ("channels.set", {"channel": 3, "name": None, "mixer_track": None,
-                             "volume": 0.5}) in rack
+    assert (
+        "channels.set",
+        {"channel": 3, "name": None, "mixer_track": None, "volume": 0.5},
+    ) in rack
 
 
 @pytest.mark.parametrize(
     "arguments",
-    [{}, {"clone": 0, "sample": "a.wav"}, {"clone": 0, "volume": 2}, {"clone": 9},
-     {"sample": "missing.wav"}],
+    [
+        {},
+        {"clone": 0, "sample": "a.wav"},
+        {"clone": 0, "volume": 2},
+        {"clone": 9},
+        {"sample": "missing.wav"},
+    ],
 )
 def test_a_bad_new_channel_saves_nothing(song, rack, arguments):
     with pytest.raises(ValueError):
@@ -325,8 +352,12 @@ def test_found_names_are_what_loading_takes(monkeypatch, tmp_path):
     database = presets / "Plugin database" / "Installed" / "Generators" / "Fruity"
     ours = presets / "Channel presets"
     theirs = tmp_path / "patches" / "Channel presets"
-    for folder, names in ((database, ["Sytrus"]), (ours, ["Root"]),
-                          (ours / "Pads", ["Warm pad", "Sytrus"]), (theirs / "Pads", ["Warm pad"])):
+    for folder, names in (
+        (database, ["Sytrus"]),
+        (ours, ["Root"]),
+        (ours / "Pads", ["Warm pad", "Sytrus"]),
+        (theirs / "Pads", ["Warm pad"]),
+    ):
         folder.mkdir(parents=True, exist_ok=True)
         for name in names:
             (folder / f"{name}.fst").write_bytes(b"x")
@@ -345,10 +376,13 @@ def test_found_samples_come_by_folder(monkeypatch, tmp_path):
         (tmp_path / name).parent.mkdir(exist_ok=True)
         (tmp_path / name).write_bytes(b"x")
     out = library.fl_find("sample", folder=str(tmp_path))
-    assert out == {"found": 3, "folders": {
-        (tmp_path / "Kicks").as_posix(): ["a.wav", "b.wav"],
-        (tmp_path / "Snares").as_posix(): ["c.wav"],
-    }}
+    assert out == {
+        "found": 3,
+        "folders": {
+            (tmp_path / "Kicks").as_posix(): ["a.wav", "b.wav"],
+            (tmp_path / "Snares").as_posix(): ["c.wav"],
+        },
+    }
     folder, names = next(iter(out["folders"].items()))
     assert library._sample(f"{folder}/{names[0]}").is_file()
 

@@ -85,28 +85,44 @@ def fl(monkeypatch):
     # The stubs lack these; in FL they come from its own midi.py
     patch(midi, REC_Plug_Mute=1, REC_Plug_MixLevel=2, REC_Mixer_SS=3, REC_Mixer_Send_First=64)
     patch(
-        mixer, trackCount=lambda: 11,
+        mixer,
+        trackCount=lambda: 11,
         getTrackName=lambda t: state.tracks[t].get("name", f"Insert {t}" if t else "Master"),
-        setTrackName=setter("name"), getTrackVolume=volume, setTrackVolume=setter("volume"),
-        getTrackPan=getter("pan"), setTrackPan=setter("pan"), getTrackStereoSep=separation,
-        setTrackStereoSep=setter("sep"), getTrackColor=getter("color"),
-        setTrackColor=setter("color"), isTrackMuted=getter("mute"), muteTrack=setter("mute"),
-        isTrackSolo=getter("solo"), soloTrack=setter("solo"), isTrackArmed=getter("armed"),
+        setTrackName=setter("name"),
+        getTrackVolume=volume,
+        setTrackVolume=setter("volume"),
+        getTrackPan=getter("pan"),
+        setTrackPan=setter("pan"),
+        getTrackStereoSep=separation,
+        setTrackStereoSep=setter("sep"),
+        getTrackColor=getter("color"),
+        setTrackColor=setter("color"),
+        isTrackMuted=getter("mute"),
+        muteTrack=setter("mute"),
+        isTrackSolo=getter("solo"),
+        soloTrack=setter("solo"),
+        isTrackArmed=getter("armed"),
         armTrack=lambda t: state.tracks[t].__setitem__("armed", 1 - state.tracks[t]["armed"]),
         isTrackSelected=getter("selected"),
         setActiveTrack=lambda t: state.tracks[t].__setitem__("selected", 1),
         selectTrack=lambda t: state.tracks[t].__setitem__("selected", 0),
-        isTrackRevPolarity=getter("polarity"), revTrackPolarity=setter("polarity"),
-        isTrackSwapChannels=getter("swap"), swapTrackChannels=setter("swap"),
-        isTrackSlotsEnabled=getter("slots_on"), enableTrackSlots=setter("slots_on"),
+        isTrackRevPolarity=getter("polarity"),
+        revTrackPolarity=setter("polarity"),
+        isTrackSwapChannels=getter("swap"),
+        swapTrackChannels=setter("swap"),
+        isTrackSlotsEnabled=getter("slots_on"),
+        enableTrackSlots=setter("slots_on"),
         getEqBandCount=lambda: 3,
         getEqGain=lambda t, b, mode=0: (state.eq[t, b, "gain"] - 0.5) * 36,
         setEqGain=set_eq("gain"),
         getEqFrequency=lambda t, b, mode=0: state.eq[t, b, "freq"] * (1000 if mode else 1),
-        setEqFrequency=set_eq("freq"), getEqBandwidth=lambda t, b: state.eq[t, b, "bw"],
-        setEqBandwidth=set_eq("bw"), getTrackPluginId=lambda t, s: ((t << 6) + s) << 16,
+        setEqFrequency=set_eq("freq"),
+        getEqBandwidth=lambda t, b: state.eq[t, b, "bw"],
+        setEqBandwidth=set_eq("bw"),
+        getTrackPluginId=lambda t, s: ((t << 6) + s) << 16,
         isTrackPluginValid=lambda t, s: (t, s) in state.slots,
-        getRouteSendActive=lambda s, d: (s, d) in state.routes, setRouteTo=set_route,
+        getRouteSendActive=lambda s, d: (s, d) in state.routes,
+        setRouteTo=set_route,
         getRouteToLevel=lambda s, d: state.routes[s, d],
         setRouteToLevel=lambda s, d, level: state.routes.__setitem__((s, d), level),
         focusEditor=lambda t, s: setattr(state, "focused", ((t << 6) + s) << 16),
@@ -116,11 +132,14 @@ def fl(monkeypatch):
     patch(device, getLinkedValue=linked_value, getLinkedValueString=lambda event: "shown")
     patch(general, processRECEvent=process_rec)
     patch(
-        channels, channelCount=lambda *_: len(state.channel_tracks),
+        channels,
+        channelCount=lambda *_: len(state.channel_tracks),
         getTargetFxTrack=lambda i, *_: state.channel_tracks[i],
     )
     patch(
-        ui, getFocused=lambda _: state.focused is not None, getFocusedFormID=lambda: state.focused,
+        ui,
+        getFocused=lambda _: state.focused is not None,
+        getFocusedFormID=lambda: state.focused,
         escape=lambda: (setattr(state, "focused", None), setattr(state, "escaped", 1)),
     )
     patch(transport, isPlaying=lambda: 1)
@@ -147,9 +166,19 @@ def test_overview_lists_every_track_in_use_and_no_other(fl):
 def test_the_list_leaves_out_what_is_at_its_default(fl):
     fl.channel_tracks = [1]
     fl.tracks[2]["mute"] = 1
-    listed = tools.listed({"track": 1, "name": "Insert 1", "volume": 0.8, "volume_db": 0.0,
-                           "pan": 0.0, "mute": False, "solo": False, "effects": [],
-                           "channels": [0]})
+    listed = tools.listed(
+        {
+            "track": 1,
+            "name": "Insert 1",
+            "volume": 0.8,
+            "volume_db": 0.0,
+            "pan": 0.0,
+            "mute": False,
+            "solo": False,
+            "effects": [],
+            "channels": [0],
+        }
+    )
     assert listed == {"track": 1, "name": "Insert 1", "channels": [0]}
     closed = tools.listed({"track": 2, "name": "x", "volume": 0.0, "volume_db": None})
     assert closed == {"track": 2, "name": "x", "volume_db": None}
@@ -181,7 +210,11 @@ def test_one_track_in_full(fl):
     assert [(r["track"], r["level"]) for r in info["sends_to"]] == [(0, 0.8)]
     assert [(r["track"], r["level"]) for r in info["receives_from"]] == [(5, 0.5)]
     assert info["eq"][0] == {
-        "band": 0, "gain_db": 0, "frequency_hz": 500, "frequency": 0.5, "bandwidth": 0.5,
+        "band": 0,
+        "gain_db": 0,
+        "frequency_hz": 500,
+        "frequency": 0.5,
+        "bandwidth": 0.5,
     }
 
 
@@ -198,9 +231,20 @@ def test_missing_track(fl, track):
 
 def test_sets_all_fields(fl):
     info = tools.fl_set_mixer_track(
-        2, name="Bass", color="#0A28C8", volume=0.6, pan=-0.5, mute=True, solo=True, armed=True,
-        stereo_separation=0.25, eq=[{"band": 0, "gain_db": 9, "frequency": 0.2, "bandwidth": 0.7}],
-        reverse_polarity=True, swap_channels=True, slots_enabled=False, select=True,
+        2,
+        name="Bass",
+        color="#0A28C8",
+        volume=0.6,
+        pan=-0.5,
+        mute=True,
+        solo=True,
+        armed=True,
+        stereo_separation=0.25,
+        eq=[{"band": 0, "gain_db": 9, "frequency": 0.2, "bandwidth": 0.7}],
+        reverse_polarity=True,
+        swap_channels=True,
+        slots_enabled=False,
+        select=True,
     )
     assert fl.tracks[2]["color"] == 0x0A28C8 and fl.eq[2, 0, "gain"] == 0.75
     assert info["name"] == "Bass" and info["armed"] and info["selected"]
@@ -220,8 +264,14 @@ def test_volume_in_db_follows_the_fader_curve(fl, db, volume):
 @pytest.mark.parametrize(
     "fields",
     [
-        {}, {"volume": 1.1}, {"volume": 0.5, "volume_db": 0}, {"volume_db": 6}, {"pan": -2},
-        {"stereo_separation": 1.5}, {"eq": [{"band": 3}]}, {"eq": [{"band": 0, "gain_db": 19}]},
+        {},
+        {"volume": 1.1},
+        {"volume": 0.5, "volume_db": 0},
+        {"volume_db": 6},
+        {"pan": -2},
+        {"stereo_separation": 1.5},
+        {"eq": [{"band": 3}]},
+        {"eq": [{"band": 0, "gain_db": 19}]},
         {"eq": [{"band": 0, "frequency": 2}]},
     ],
 )
@@ -255,7 +305,8 @@ def test_peaks_of_all_tracks_leave_out_silent_ones(fl):
     result = tools.fl_get_peaks(seconds=0.05)["tracks"]
     assert not any("clipping" in t for t in result)
     assert [(t["track"], t["peak"], t["db"] is None) for t in result] == [
-        (0, 0, True), (3, 0.5, False),
+        (0, 0, True),
+        (3, 0.5, False),
     ]
 
 

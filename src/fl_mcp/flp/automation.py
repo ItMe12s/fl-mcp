@@ -83,8 +83,11 @@ def set_points(project: FlpProject, channel: int, new: list[dict]) -> None:
 
 def targets(project: FlpProject, channel: int) -> list[int]:
     """REC event ids the automation channel is linked to."""
-    links = (LINK.unpack(payload) for event_id, payload in project.events
-             if event_id == ev.AUTOMATION_LINK and len(payload) == LINK.size)
+    links = (
+        LINK.unpack(payload)
+        for event_id, payload in project.events
+        if event_id == ev.AUTOMATION_LINK and len(payload) == LINK.size
+    )
     return [target for zero, source, _, target, _, _ in links if zero == 0 and source == channel]
 
 
@@ -92,10 +95,14 @@ def create(project: FlpProject, target: int, new: list[dict], name: str) -> int:
     """Make an automation channel linked to a REC event id. Returns its index."""
     checked = _check(new)
     template = dict(channels.template("automation"))
-    channel = channels.append(project, "automation", {
-        ev.CHANNEL_NAME: project.encode(name),
-        ev.AUTOMATION_DATA: _encode(template[ev.AUTOMATION_DATA], checked),
-    })
+    channel = channels.append(
+        project,
+        "automation",
+        {
+            ev.CHANNEL_NAME: project.encode(name),
+            ev.AUTOMATION_DATA: _encode(template[ev.AUTOMATION_DATA], checked),
+        },
+    )
     link = LINK.pack(0, channel, 0, target, 8, 0x1D5)
     project.events.insert(project.find(ev.CHANNEL_NEW), (ev.AUTOMATION_LINK, link))
     return channel

@@ -33,9 +33,14 @@ def test_runs_all_in_order():
     }
 
 
-@pytest.mark.parametrize(("arguments", "error"), [
-    ({"number": -1}, "too low"), ({"numbr": 1}, "numbr"), ({"number": "x"}, "integer"),
-])
+@pytest.mark.parametrize(
+    ("arguments", "error"),
+    [
+        ({"number": -1}, "too low"),
+        ({"numbr": 1}, "numbr"),
+        ({"number": "x"}, "integer"),
+    ],
+)
 def test_stops_at_the_first_failure_and_keeps_what_is_done(arguments, error):
     out = fl_batch([double(number=1), double(**arguments), double(number=3)])
     assert out["results"] == [{"result": 2}]
@@ -70,5 +75,4 @@ def test_edits_fl_did_not_load_are_named(tools, monkeypatch):
     monkeypatch.setattr(project, "one_reload", lost)
     monkeypatch.setitem(core.functions, "fl_edit", fl_edit)
     out = fl_batch([{"tool": "fl_edit", "arguments": {"waits": w}} for w in (True, False, True)])
-    assert out == {"results": [{}, {}, {}],
-                   "failed": {"lost_calls": [2], "error": "is restored"}}
+    assert out == {"results": [{}, {}, {}], "failed": {"lost_calls": [2], "error": "is restored"}}
