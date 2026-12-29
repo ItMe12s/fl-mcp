@@ -31,6 +31,7 @@ class FakeFL:
         self.playing = 0  # how many more looks find the song playing
         self.dialog = None
         self.dialog_on_save = None
+        self.ignored_saves = 0  # FL drops these
         self.writes = None
         self.marked = False
         self.playlist_focuses = True
@@ -54,6 +55,9 @@ class FakeFL:
             if self.dialog_on_save:
                 self.dialog = self.dialog_on_save
                 raise RuntimeError("FL Studio did not answer")
+            if self.ignored_saves:
+                self.ignored_saves -= 1
+                return None
             if self.writes is not None:
                 self.saves_to.write_bytes(self.writes)
             info = self.saves_to.stat()
@@ -108,6 +112,7 @@ def fl(monkeypatch, tmp_path):
         ("SETTLE", 0.004),
         ("CHANGED_GRACE", 0.05),
         ("SAVE_TIMEOUT", 0.25),
+        ("SAVE_RESEND", 0.02),
         ("LOAD_TIMEOUT", 0.25),
         ("DIALOG_GRACE", 0.01),
     ):
@@ -153,6 +158,15 @@ def test_save_fails_when_the_file_does_not_change(fl, tmp_path):
     fl.saves_to.write_bytes(b"")
     with pytest.raises(RuntimeError, match="did not change"):
         project.save_project()
+
+
+def test_a_save_fl_ignores_is_sent_again(fl):
+    fl.ignored_saves = 1  # as it does while it settles after a load
+    fl.unsaved, fl.writes = True, b"newer"
+    original = fl.path.read_bytes()
+    assert project.save_project() == fl.path
+    assert fl.sent.count("session.save") == 2
+    assert [copy.read_bytes() for copy in project.backups(fl.path)] == [original]
 
 
 @pytest.mark.parametrize(
@@ -261,6 +275,22 @@ def test_open_reports_a_load_that_did_not_happen(fl):
     with pytest.raises(RuntimeError, match="trial"):
         project.open_project(fl.path)
     assert not fl.marked
+
+
+def test_a_project_another_server_opened_is_found(fl, monkeypatch, tmp_path):
+    monkeypatch.setattr(project, "recent_projects", lambda: [])
+    project.remember(fl.path)
+    other = tmp_path / "other.flp"
+    other.write_bytes(build())
+    project._memory_file().write_text(str(other), encoding="utf-8")
+    assert project.candidates("other.flp") == [other]
+
+
+def test_the_path_is_kept_if_it_cannot_be_written(fl, monkeypatch, tmp_path):
+    monkeypatch.setattr(project, "recent_projects", lambda: [])
+    monkeypatch.setattr(project, "_memory_file", lambda: tmp_path / "gone" / "mcp_project.txt")
+    project.remember(fl.path)
+    assert project.candidates("song.flp") == [fl.path]
 
 
 def test_the_path_is_known_to_the_next_server_process(fl, monkeypatch):
@@ -953,4 +983,6 @@ def test_the_moment_without_a_file_while_fl_saves_is_no_error(fl, monkeypatch):
         return stamp(path)
 
     monkeypatch.setattr(project, "_stamp", look)
+    monkeypatch.setattr(project, "SAVE_RESEND", 0)  # FL is writing: nothing to send again
     assert project.save_project() == fl.path
+    assert fl.sent.count("session.save") == 1

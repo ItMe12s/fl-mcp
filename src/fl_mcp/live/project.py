@@ -23,12 +23,13 @@ from fl_mcp.live import app, link
 from fl_mcp.live.link import command, controller_dir, settings_dir
 
 SAVE_TIMEOUT = 15.0
+SAVE_RESEND = 2.0
 LOAD_TIMEOUT = 60.0
 DIALOG_GRACE = 2.0
 POLL = 0.05
 LOAD_POLL = 0.01  # must see a mark that FL shows for 0.03 s, see wait_loaded
 SETTLE = 0.5
-CHANGED_GRACE = 3.0
+CHANGED_GRACE = 10.0
 BACKUPS_KEPT = 10
 
 _remembered: Path | None = None
@@ -51,12 +52,12 @@ def remember(path: Path) -> None:
 
 
 def _last_project() -> list[Path]:
-    if _remembered:
-        return [_remembered]
-    try:
-        return [Path(_memory_file().read_text(encoding="utf-8").strip())]
-    except OSError:
-        return []
+    # Other server processes share the FL, so the file is the newest. This process's own
+    # memory covers a file that could not be written
+    found = [_remembered] if _remembered else []
+    with contextlib.suppress(OSError):
+        found.insert(0, Path(_memory_file().read_text(encoding="utf-8").strip()))
+    return found
 
 
 def recent_projects() -> list[Path]:
@@ -178,6 +179,7 @@ def save_project(known: Path | None = None) -> Path:
         if not app.open_dialog():
             raise
     deadline = time.monotonic() + SAVE_TIMEOUT
+    resend = time.monotonic() + SAVE_RESEND
     dialog_since = None
     last: dict[Path, tuple[int, int]] = {}
     while time.monotonic() < deadline:
@@ -196,6 +198,12 @@ def save_project(known: Path | None = None) -> Path:
                 _confirm(path)
                 return path
         last = now
+        # FL drops a save while it settles after a load, see wait_loaded: the composer may have
+        # just opened this. A missing or changed file means it is writing
+        if now == before and not dialog_since and time.monotonic() >= resend:
+            with contextlib.suppress(RuntimeError):  # busy: the next look tells what it did
+                command("session.save", timeout=SAVE_RESEND)
+            resend = time.monotonic() + SAVE_RESEND
         time.sleep(POLL)
     listed = ", ".join(str(p) for p in before)
     raise RuntimeError(
@@ -270,8 +278,9 @@ def _reload(path: Path) -> None:
 def wait_loaded(path: Path) -> None:
     """Wait until FL has finished loading `path` and answers again.
 
-    About 0.1 s after it has loaded, FL (26.2.3) marks the project as changed for 0.03 to 0.2 s.
-    Before that is over, a tool would find changes nobody made. If it does not come, SETTLE is
+    About 0.1 s after it has loaded, FL (26.2.3) marks the project as changed: for 0.03 s if it
+    is small, for 3 s if it has FLEX and many tracks. Before that is over, a tool would find
+    changes nobody made, and FL drops every save. If it does not come, SETTLE is
     long enough. If it stays, the composer or a plugin has already changed something: that is no
     failed load.
     """
