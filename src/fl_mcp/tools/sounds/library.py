@@ -29,8 +29,9 @@ def fl_find(
         query: Words that must all be in the name or its folder.
         folder: For samples: search below this folder instead of FL's packs and the folders in
             FL's browser.
-        limit: Most results to return.
+        limit: Most results to return, 1 to 1000.
     """
+    check_range("limit", limit, 1, 1000)
     if kind == "preset":
         found = library.find_presets(query)
     elif kind == "effect_preset":
@@ -132,7 +133,7 @@ def fl_add_channel(
     return made if layer is None else {**made, "layer": list(dict.fromkeys(layer))}
 
 
-@tool
+@tool(destroys=True)
 def fl_replace_sound(
     channel: int,
     instrument: str | None = None,

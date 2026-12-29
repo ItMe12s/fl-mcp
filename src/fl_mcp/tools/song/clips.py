@@ -84,8 +84,9 @@ def fl_add_clips(clips: list[NewClip], arrangement: int | None = None) -> dict:
     Args:
         clips: Each has track (1-500), start_beat and one of pattern (number), audio_file or
             channel (an existing audio or automation clip channel). Optional: length_beats
-            (default: the pattern's or file's length; a longer pattern clip is repeated as
-            several clips), offset_beats (start this far into the pattern or file) and mute.
+            (default: the pattern's, file's or automation's length, needed for an existing
+            audio channel; a longer pattern clip is repeated as several clips), offset_beats
+            (start this far into the pattern or file) and mute.
         arrangement: Arrangement index (default: the current one).
     """
     if not clips:
@@ -177,9 +178,9 @@ def fl_add_automation(
     Args:
         control: What to move. pitch, cutoff and resonance are a channel's; stereo and eq_* a
             mixer track's; "plugin" is a parameter of either's plugin.
-        points: Each has beat (from the clip's start), value 0-1 of the control's range (pan and
-            pitch: 0.5 is center, mixer volume: 0.8 is 0 dB) and optional tension (-1 to 1),
-            which bends the line leading to the point.
+        points: In order of beat. Each has beat (from the clip's start), value 0-1 of the
+            control's range (pan and pitch: 0.5 is center, mixer volume: 0.8 is 0 dB)
+            and optional tension (-1 to 1), which bends the line leading to the point.
         track: Playlist track, 1-500.
         channel: Channel index, or
         mixer_track: Mixer track (0 = master).
@@ -286,7 +287,7 @@ def fl_delete(
     arrangement: int | None = None,
     markers: list[int] | None = None,
 ) -> dict:
-    """Delete clips, patterns, channels and mixer effects. Reloads the project.
+    """Delete clips, patterns, channels, mixer effects and time markers. Reloads the project.
 
     Notes and clips of a deleted channel or pattern go with it, and the channels after a
     deleted one move up by one index. fl_restore_backup goes back; it keeps 10 states.

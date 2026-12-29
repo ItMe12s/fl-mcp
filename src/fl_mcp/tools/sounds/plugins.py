@@ -98,7 +98,7 @@ def fl_set_plugin(target: str, parameters: list[Parameter]) -> dict:
     }
 
 
-@tool
+@tool(destroys=True)
 def fl_step_preset(target: str, steps: int = 1) -> dict:
     """Switch a plugin to a later or earlier preset.
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-from fl_mcp.core import tool
+from fl_mcp.core import check_range, tool
 from fl_mcp.live import app
 from fl_mcp.live.link import command, wait_for
 
@@ -47,10 +47,8 @@ def fl_transport(
     """
     if position_beats is not None and position_beats < 0:
         raise ValueError("position_beats must be 0 or more")
-    if speed is not None and not 0.25 <= speed <= 4:
-        raise ValueError("speed must be from 0.25 to 4")
-    if tempo is not None and not 10 <= tempo <= 522:
-        raise ValueError("tempo must be from 10 to 522")
+    check_range("speed", speed, 0.25, 4)
+    check_range("tempo", tempo, 10, 522)
     numerator, denominator = (None, None) if time_signature is None else _signature(time_signature)
 
     state = None

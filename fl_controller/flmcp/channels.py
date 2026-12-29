@@ -68,8 +68,9 @@ def _info(i, full=False):
         "pitch_range": channels.getChannelPitch(i, 2, True),
     }
     if full:
-        volume_db = round(channels.getChannelVolume(i, True, True), 1)
-        return {**info, **flags, **pitch, "volume_db": volume_db}
+        # A closed fader is -infinity dB, which JSON cannot hold
+        db = round(channels.getChannelVolume(i, True, True), 1) if info["volume"] > 0 else None
+        return {**info, **flags, **pitch, "volume_db": db}
     # In the list, only what is on or bent
     bent = pitch if pitch["pitch_cents"] else {}
     return {**info, **{key: True for key, on in flags.items() if on}, **bent}

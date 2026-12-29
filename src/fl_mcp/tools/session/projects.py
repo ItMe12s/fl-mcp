@@ -78,6 +78,9 @@ def fl_close(unsaved: Literal["save", "discard"] | None = None) -> dict:
     Args:
         unsaved: "discard" throws unsaved changes away for good.
     """
+    if unsaved == "save" and app.has_unsaved_changes():
+        app.require_stopped()
+        project.save_project()  # unlike FL's own question, this keeps a backup
     app.close_fl(unsaved)
     return {"running": False}
 
@@ -95,7 +98,7 @@ def fl_new_project(path: str, template: str | None = None) -> dict:
 
 @tool
 def fl_save_project(path: str | None = None) -> dict:
-    """Save the open project.
+    """Save the open project. Saving as a new file reloads the project.
 
     Args:
         path: New .flp to save as and continue in, leaving the old file as it was last saved.
@@ -110,7 +113,7 @@ def fl_restore_backup(backup: str | None = None) -> dict:
     """List the open project's backups, or go back to one. Reloads the project.
 
     Project file tools make a backup before each change. The state before going back is
-    backed up as well.
+    backed up as well. Listing fails while there are unsaved changes.
 
     Args:
         backup: Path from the list. Omit to list them, newest first.

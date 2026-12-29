@@ -57,8 +57,8 @@ def fl_export_audio(
         trim_db: Cut ends quieter than this (dBFS); null keeps them.
         fade_in: Seconds.
         fade_out: Seconds.
-        sample_rate: Hz.
-        channels: 1 or 2; null keeps the source's.
+        sample_rate: Hz, 8000 to 192000.
+        channels: 1 or 2; null keeps the source's, at most 2.
         overwrite: Replace an existing target.
     """
     return audio.export(
@@ -120,7 +120,7 @@ def fl_pack_sounds(
     Args:
         items: [{"name": "coin", "files": ["coin1.wav", "coin2.wav"]}, ...].
         target: Output .ogg, .wav or .flac; the map takes the same name with .json.
-        sample_rate: Hz, a multiple of 20.
+        sample_rate: Hz, from 8000, a multiple of 20.
         channels: 1 or 2; null is stereo if any file is.
         trim_db: Cut ends of each take quieter than this (dBFS); null keeps them.
         overwrite: Replace existing files.

@@ -1,4 +1,4 @@
-# FL Studio MCP
+# fl-mcp
 
 An MCP server that lets an AI use FL Studio on Windows like a person does, without mouse or
 keyboard. Python 3.12, FL Studio 2024 or later, checked with 26.2.3.
@@ -7,32 +7,42 @@ keyboard. Python 3.12, FL Studio 2024 or later, checked with 26.2.3.
 
 | Path | What |
 |---|---|
-| `src/fl_studio_mcp/core.py` | The server object, its instructions, the `@tool` decorator |
-| `src/fl_studio_mcp/link.py` | `command("domain.action", **params)` to the controller, `wait_for` |
-| `src/fl_studio_mcp/app.py` | The FL program: processes, windows, dialogs, handing it files |
-| `src/fl_studio_mcp/ui.py` | Pictures of FL's windows, and clicks and keys sent to them |
-| `src/fl_studio_mcp/project.py` | Saving, opening and editing the open project's file |
-| `src/fl_studio_mcp/flp/` | The project file format. Pure code, knows nothing of a running FL |
-| `src/fl_studio_mcp/audio.py` | Measuring and converting audio with ffmpeg |
-| `src/fl_studio_mcp/library.py` | Finding installed plugins, presets and samples |
-| `src/fl_studio_mcp/midi_file.py`, `harmony.py` | MIDI files; chords and humanizing |
-| `src/fl_studio_mcp/tools/` | The MCP tools, one module per area. Thin: check, call, shape |
+| `src/fl_mcp/core.py` | The server object, its instructions, `@tool`, `check_range` |
+| `src/fl_mcp/prompts.py` | The prompts the composer picks |
+| `src/fl_mcp/server.py` | Entry point, imports every tool module |
+| `src/fl_mcp/live/` | The running FL: commands, processes and dialogs, windows, project files, library, changes |
+| `src/fl_mcp/flp/` | The project file format. Pure code, knows nothing of a running FL |
+| `src/fl_mcp/audio/` | Measuring and converting audio with ffmpeg |
+| `src/fl_mcp/music/` | MIDI files; chords and humanizing |
+| `src/fl_mcp/tools/session/` | Tools for FL itself, projects, transport, changes and windows |
+| `src/fl_mcp/tools/sounds/` | Tools for channels, the library, plugins and sound design |
+| `src/fl_mcp/tools/song/` | Tools for patterns, notes, clips and the playlist |
+| `src/fl_mcp/tools/mix/` | Tools for the mixer, rendering and audio files |
 | `fl_controller/` | Runs inside FL: `device_FLStudioMCP.py` and one `flmcp/` module per area |
-| `tests/` | pytest. Tools run against the real controller code on FL's API stubs |
+| `tests/` | pytest, folders mirror `src/fl_mcp/`. Tools run on the real controller code and API stubs |
 
 ## Three ways into FL
 
-- **Live**: a tool calls `command`, a function with `@handler("domain.action")` in
+- **Live**: a tool calls `command` (`live/link.py`), a function with `@handler("domain.action")` in
   `fl_controller/flmcp/` runs in FL. Use it for everything FL's scripting API can do.
-- **Project file**: `project.edit_open_project(change)` saves, lets `change` edit an `FlpProject`,
-  and reloads. Use it only for what the API cannot do.
-- **Windows**: `ui.py` posts messages to FL's windows, so nothing takes the focus. FL also looks
-  where the real pointer is, which is borrowed for a moment. For what the other two cannot reach. Never build a tool on fixed positions: they change with plugin, size and version.
+- **Project file**: `edit_open_project(change)` (`live/project.py`) saves, lets `change` edit an
+  `FlpProject`, and reloads. Use it only for what the API cannot do.
+- **Windows**: `live/ui.py` posts messages to FL's windows, so nothing takes the focus. FL also looks
+  where the real pointer is, which is borrowed for a moment. For what the other two cannot
+  reach. Never build a tool on fixed positions: they change with plugin, size and version.
 
 ## Rules
 
+- Imports go one way: `tools` use `live`, `flp`, `audio` and `music`, never the other way round.
+  `flp`, `audio` and `music` import nothing from `live` and know nothing of a running FL.
+- A new tool goes in the `tools/` module of its area (modules are found by themselves), a new
+  handler in the `fl_controller/flmcp/` module of its area.
+- `@tool(reads=True)` for a tool that changes neither the project nor files, `@tool(destroys=True)`
+  for one that can lose something that was there. AI clients decide by these when to ask.
+- Anything that reloads or closes the project goes through `project.edit_open_project` or calls
+  `app.require_stopped`, so the composer is not cut off while listening.
 - A tool is a plain function with `@tool`, typed parameters and a Google style docstring: the
-  first line and `Args:` are what the AI reads, so say units, ranges and defaults, and nothing
+  whole docstring is what the AI reads, so say units, ranges and defaults, and nothing
   else. The text of a tool that reloads the project says "Reloads the project".
 - Tools and handlers return data (dict or list, a picture for windows), never sentences. Failures
   are raised: `ValueError` for a bad request, `RuntimeError` for FL. No `{"error": ...}`, no
@@ -41,7 +51,8 @@ keyboard. Python 3.12, FL Studio 2024 or later, checked with 26.2.3.
   late (`wait_for`). Never report what was asked for as if it had happened.
 - One tool per thing with optional fields, not one tool per field. `None` means "leave as is".
   A setter with nothing to set is a `ValueError`.
-- Check ranges in one place: in the tool if FL is not needed to know them, else in the handler.
+- Check ranges in one place: in the tool if FL is not needed to know them (`core.check_range`
+  for numbers), else in the handler.
 - Handlers take keyword parameters and use FL's API directly. Channel indexes are always global
   (`useGlobalIndex=True`), effect slots 0-9, `midi.*` constants instead of numbers. Inside FL
   there is no `winreg`, no `ctypes`, no `os.replace`.

@@ -151,7 +151,7 @@ def fl_get_peaks(track: int | None = None, seconds: float = 1.0) -> dict:
 
     Args:
         track: Mixer track, 0 = master. Omit for every track with signal.
-        seconds: How long to hold the peaks, up to 30. 1.0 in peak means 0 dBFS.
+        seconds: How long to hold the peaks, 0.05 to 30. 1.0 in peak means 0 dBFS.
     """
     check_range("seconds", seconds, 0.05, 30)
     deadline = time.monotonic() + seconds

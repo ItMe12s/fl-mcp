@@ -94,7 +94,7 @@ def fl_click(
         button: Right opens the menu of most things in FL.
         double: Double click.
         drag_to: [x, y] positions to pass while holding the button, let go at the last one.
-        scroll: Wheel steps instead of a click, positive is up. Turns knobs too.
+        scroll: Wheel steps instead of a click, 1 to 100, positive is up. Turns knobs too.
         modifiers: Keys held meanwhile. In FL, alt+click resets a knob.
     """
     if (drag_to is not None) + (scroll is not None) + double > 1:

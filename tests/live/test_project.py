@@ -12,6 +12,7 @@ from fl_mcp.flp import events as ev
 from fl_mcp.live import app, project
 from fl_mcp.live.app import Window
 from fl_mcp.tools.mix import render
+from fl_mcp.tools.session import projects
 from tests.flp_builder import build
 
 MAIN = Window(1, 10, app.MAIN_CLASS, "song.flp - FL Studio 2026", True)
@@ -774,3 +775,16 @@ def test_render_refuses_arguments_it_would_ignore(rendering, bad):
     with pytest.raises(ValueError):
         render.fl_render(close_fl=True, **bad)
     assert rendering[1] == []
+
+
+def test_closing_with_save_keeps_a_backup_of_the_last_save(monkeypatch):
+    done = []
+    monkeypatch.setattr(app, "has_unsaved_changes", lambda: True)
+    monkeypatch.setattr(app, "require_stopped", lambda: done.append("wait"))
+    monkeypatch.setattr(project, "save_project", lambda: done.append("save"))
+    monkeypatch.setattr(app, "close_fl", lambda unsaved: done.append("close"))
+    projects.fl_close("save")
+    assert done == ["wait", "save", "close"]
+    done.clear()
+    projects.fl_close("discard")
+    assert done == ["close"]

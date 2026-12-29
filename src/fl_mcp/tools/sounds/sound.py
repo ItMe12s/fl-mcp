@@ -43,18 +43,18 @@ def fl_set_sound(channel: int, settings: dict) -> dict:
             (-1 to 1, how far it moves filter or pan), lfo_amount (-1 to 1); for pitch these two
             are amount_cents and lfo_cents (-4800 to 4800). Also
             lfo_period_ms, lfo_delay_ms, lfo_attack_ms, lfo_shape (sine, triangle, pulse),
-            enabled. Setting one turns that envelope on; times left out keep FL's defaults,
-            as attack and hold of 463 ms.
+            enabled. Setting one without lfo_ turns that envelope on;
+            times left out keep FL's defaults, as attack and hold of 463 ms.
             filter_type (fast_lowpass, lowpass, bandpass, highpass, bandstop, lowpass_x2,
             svf_lowpass, svf_lowpass_x2), filter_cutoff, filter_resonance (0-1).
-            echo (0-1, 0 is off), echo_beats, echo_count (1-10).
+            echo (0-1, 0 is off), echo_beats (1/48 to 4), echo_count (1-10).
             arp (off, up, down, up_down, up_down_sticky, random), arp_octaves (1-10).
             mono, glide (true or false).
             cut, cut_by (group 0-99, 0 is none): a note ends the sound of every channel whose
             cut_by is its cut. An open hat with cut_by 1 is ended by a closed hat with cut 1.
-            For samples: reverse, normalize, boost, fade_in, fade_out, sample_cutoff,
-            sample_resonance (0-1), stretch (length factor, pitch stays), stretch_pitch_cents
-            (-1200 to 1200, length stays).
+            For samples: reverse, normalize (true or false), boost, fade_in,
+            fade_out, sample_cutoff, sample_resonance (0-1), stretch (length factor
+            0.1 to 10, pitch stays), stretch_pitch_cents (-1200 to 1200, length stays).
     """
     if not settings:
         raise ValueError("Nothing to set")

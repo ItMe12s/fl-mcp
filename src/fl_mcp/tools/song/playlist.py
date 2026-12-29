@@ -64,7 +64,7 @@ def fl_set_playlist_track(
     )
 
 
-@tool
+@tool(destroys=True)
 def fl_edit_markers(
     edits: list[MarkerEdit] | None = None,
     time_signatures: list[TimeSignature] | None = None,

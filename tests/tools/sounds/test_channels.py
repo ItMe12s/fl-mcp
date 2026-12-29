@@ -280,3 +280,11 @@ def test_an_offset_past_the_pattern_does_not_clear_the_row(fl):
     with pytest.raises(RuntimeError, match="offset"):
         fl_set_steps(0, every=4, offset=64)
     assert fl_get_steps(0)["steps"]
+
+
+def test_a_closed_fader_has_no_level_in_db(monkeypatch):
+    monkeypatch.setattr("channels.channelCount", lambda *_: 1)
+    monkeypatch.setattr(
+        "channels.getChannelVolume", lambda i, db=False, *_: float("-inf") if db else 0.0
+    )
+    assert fl_get_channels(0)["volume_db"] is None
