@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      # setup-uv publishes no major tags
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      # Not on the runner image, and the audio tests are skipped without it
+      - run: choco install ffmpeg --no-progress -y
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run pytest -q

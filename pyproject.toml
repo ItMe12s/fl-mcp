@@ -8,22 +8,22 @@ version = "1.0.0"
 description = "MCP server that makes music and sound effects in FL Studio on Windows"
 readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 authors = [
     { name = "imes" }
 ]
 keywords = ["mcp", "fl-studio", "midi", "daw", "music-production", "sound-design"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: Microsoft :: Windows",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
     "Topic :: Multimedia :: Sound/Audio",
 ]
 dependencies = [
-    "fastmcp>=4.0",
+    "fastmcp>=4.0,<5",
     "mido>=1.3.0",
     "python-rtmidi>=1.5.0",
 ]
