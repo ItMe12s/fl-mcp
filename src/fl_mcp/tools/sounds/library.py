@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 from typing import Literal
 
-from fl_mcp.core import tool
+from fl_mcp.core import check_range, tool
 from fl_mcp.flp import FlpProject, channels
 from fl_mcp.live import app, library
 from fl_mcp.live.link import command, wait_for
@@ -110,8 +110,7 @@ def fl_add_channel(
     """
     if sum(source is not None for source in (instrument, sample, clone, layer)) != 1:
         raise ValueError("Give exactly one of instrument, sample, clone or layer")
-    if volume is not None and not 0 <= volume <= 1:
-        raise ValueError("volume must be from 0 to 1")
+    check_range("volume", volume, 0, 1)
     if clone is not None:
         index = edit_open_project(lambda p: channels.clone(p, clone, name))
     elif layer is not None:

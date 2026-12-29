@@ -6,7 +6,7 @@ import math
 import time
 from typing import NotRequired, TypedDict
 
-from fl_mcp.core import strict, tool
+from fl_mcp.core import check_range, strict, tool
 from fl_mcp.live.link import command, wait_for
 
 
@@ -20,11 +20,6 @@ class Band(TypedDict):
 
 # How far a read back value may be from the one set. FL keeps separation in 1/64 steps.
 _TOLERANCE = {"volume": 0.005, "pan": 0.02, "stereo_separation": 0.02}
-
-
-def _check(name: str, value: float | None, low: float, high: float) -> None:
-    if value is not None and not low <= value <= high:
-        raise ValueError(f"{name} must be {low} to {high}, not {value}")
 
 
 def _volume_from_db(db: float) -> float:
@@ -109,16 +104,16 @@ def fl_set_mixer_track(
     """
     if volume is not None and volume_db is not None:
         raise ValueError("Give volume or volume_db, not both")
-    _check("volume", volume, 0, 1)
-    _check("volume_db", volume_db, -math.inf, 5.6)
-    _check("pan", pan, -1, 1)
-    _check("stereo_separation", stereo_separation, -1, 1)
+    check_range("volume", volume, 0, 1)
+    check_range("volume_db", volume_db, -math.inf, 5.6)
+    check_range("pan", pan, -1, 1)
+    check_range("stereo_separation", stereo_separation, -1, 1)
     for band in eq or []:
         if band["band"] not in (0, 1, 2):
             raise ValueError(f"Bad EQ band {band}")
-        _check("gain_db", band.get("gain_db"), -18, 18)
-        _check("frequency", band.get("frequency"), 0, 1)
-        _check("bandwidth", band.get("bandwidth"), 0, 1)
+        check_range("gain_db", band.get("gain_db"), -18, 18)
+        check_range("frequency", band.get("frequency"), 0, 1)
+        check_range("bandwidth", band.get("bandwidth"), 0, 1)
     if volume_db is not None:
         volume = _volume_from_db(volume_db)
 
@@ -158,7 +153,7 @@ def fl_get_peaks(track: int | None = None, seconds: float = 1.0) -> dict:
         track: Mixer track, 0 = master. Omit for every track with signal.
         seconds: How long to hold the peaks, up to 30. 1.0 in peak means 0 dBFS.
     """
-    _check("seconds", seconds, 0.05, 30)
+    check_range("seconds", seconds, 0.05, 30)
     deadline = time.monotonic() + seconds
     held: dict[int, list] = {}
     while True:
@@ -204,8 +199,8 @@ def fl_set_effect(
         enabled: False bypasses the effect.
         show_editor: Show or hide the plugin window.
     """
-    _check("slot", slot, 0, 9)
-    _check("mix", mix, 0, 1)
+    check_range("slot", slot, 0, 9)
+    check_range("mix", mix, 0, 1)
     if mix is None and enabled is None and show_editor is None:
         raise ValueError("Nothing to set")
     command(
@@ -255,7 +250,7 @@ def fl_route_track(
             Omit to keep it.
         only: Remove every other output of source, as for a bus instead of the master.
     """
-    _check("level", level, 0, 1)
+    check_range("level", level, 0, 1)
     if source == target:
         raise ValueError("A mixer track cannot be routed to itself")
     if not enabled and (only or level is not None):
