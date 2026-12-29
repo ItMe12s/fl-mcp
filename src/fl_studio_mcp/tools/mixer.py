@@ -1,0 +1,278 @@
+"""Mixer tracks, effect slots, routing and peaks."""
+
+from __future__ import annotations
+
+import math
+import time
+from typing import NotRequired, TypedDict
+
+from fl_studio_mcp.core import strict, tool
+from fl_studio_mcp.link import command, wait_for
+
+
+@strict
+class Band(TypedDict):
+    band: int
+    gain_db: NotRequired[float]
+    frequency: NotRequired[float]
+    bandwidth: NotRequired[float]
+
+
+# How far a read back value may be from the one set. FL keeps separation in 1/64 steps.
+_TOLERANCE = {"volume": 0.005, "pan": 0.02, "stereo_separation": 0.02}
+
+
+def _check(name: str, value: float | None, low: float, high: float) -> None:
+    if value is not None and not low <= value <= high:
+        raise ValueError(f"{name} must be {low} to {high}, not {value}")
+
+
+def _volume_from_db(db: float) -> float:
+    """FL's fader curve, gain = (11^(volume / 0.8) - 1) / 10: 0.8 is 0 dB, 1.0 is +5.6 dB."""
+    return min(1.0, 0.8 * math.log1p(10 ** (db / 20 + 1)) / math.log(11))
+
+
+def _unconfirmed(info: dict, asked: dict) -> list[str]:
+    """The names of the asked changes FL does not report yet."""
+    wrong = []
+    for key, value in asked.items():
+        if key == "eq":
+            bands = {band["band"]: band for band in info["eq"]}
+            done = all(
+                abs(bands[band["band"]][k] - v) <= (0.1 if k == "gain_db" else 0.02)
+                for band in value
+                for k, v in band.items()
+                if k != "band"
+            )
+        elif key == "color":
+            done = info[key] == value.lower()
+        elif key == "name" and not value:
+            done = True  # FL puts its default name back
+        elif key in _TOLERANCE:
+            done = abs(info[key] - value) <= _TOLERANCE[key]
+        else:
+            done = info["selected" if key == "select" else key] == value
+        if not done:
+            wrong.append(key)
+    return wrong
+
+
+@tool
+def fl_get_mixer(track: int | None = None) -> dict:
+    """Get one mixer track in full, or an overview of every track in use.
+
+    Args:
+        track: Mixer track, 0 = master. Omit for the overview.
+    """
+    if track is None:
+        return {"tracks": command("mixer.tracks")}
+    return command("mixer.track", track=track)
+
+
+@tool
+def fl_set_mixer_track(
+    track: int,
+    name: str | None = None,
+    color: str | None = None,
+    volume: float | None = None,
+    volume_db: float | None = None,
+    pan: float | None = None,
+    mute: bool | None = None,
+    solo: bool | None = None,
+    armed: bool | None = None,
+    stereo_separation: float | None = None,
+    eq: list[Band] | None = None,
+    reverse_polarity: bool | None = None,
+    swap_channels: bool | None = None,
+    slots_enabled: bool | None = None,
+    select: bool | None = None,
+) -> dict:
+    """Change a mixer track. Omitted fields stay as they are.
+
+    Args:
+        track: Mixer track, 0 = master.
+        name: New name, "" for the default name.
+        color: "#RRGGBB".
+        volume: Fader position 0 to 1. 0.8 is 0 dB (default), 1.0 is +5.6 dB.
+        volume_db: Volume in dB instead of volume, at most 5.6.
+        pan: -1 (left) to 1 (right).
+        mute: Mute on or off.
+        solo: Solo on or off, together with the tracks it receives from and sends to.
+        armed: Armed for recording.
+        stereo_separation: -1 (widest) to 1 (mono), 0 is unchanged.
+        eq: Bands of the track's EQ to change. band: 0 low, 1 mid, 2 high. gain_db: -18 to 18.
+            frequency and bandwidth: knob positions 0 to 1 (the reply shows Hz).
+        reverse_polarity: Invert the phase.
+        swap_channels: Swap left and right.
+        slots_enabled: False bypasses all effect slots.
+        select: True selects only this track, False deselects it.
+    """
+    if volume is not None and volume_db is not None:
+        raise ValueError("Give volume or volume_db, not both")
+    _check("volume", volume, 0, 1)
+    _check("volume_db", volume_db, -math.inf, 5.6)
+    _check("pan", pan, -1, 1)
+    _check("stereo_separation", stereo_separation, -1, 1)
+    for band in eq or []:
+        if band["band"] not in (0, 1, 2):
+            raise ValueError(f"Bad EQ band {band}")
+        _check("gain_db", band.get("gain_db"), -18, 18)
+        _check("frequency", band.get("frequency"), 0, 1)
+        _check("bandwidth", band.get("bandwidth"), 0, 1)
+    if volume_db is not None:
+        volume = _volume_from_db(volume_db)
+
+    fields = {
+        "name": name,
+        "color": color,
+        "volume": volume,
+        "pan": pan,
+        "mute": mute,
+        "solo": solo,
+        "armed": armed,
+        "stereo_separation": stereo_separation,
+        "eq": eq or None,
+        "reverse_polarity": reverse_polarity,
+        "swap_channels": swap_channels,
+        "slots_enabled": slots_enabled,
+        "select": select,
+    }
+    asked = {key: value for key, value in fields.items() if value is not None}
+    if not asked:
+        raise ValueError("Nothing to set")
+    command("mixer.set", track=track, **asked)
+    info = wait_for(
+        lambda: command("mixer.track", track=track), lambda i: not _unconfirmed(i, asked)
+    )
+    if wrong := _unconfirmed(info, asked):
+        now = {key: info.get(key) for key in wrong}
+        raise RuntimeError(f"FL Studio did not apply {', '.join(wrong)} on track {track}: {now}")
+    return info
+
+
+@tool
+def fl_get_peaks(track: int | None = None, seconds: float = 1.0) -> dict:
+    """Measure the peak level of mixer tracks while FL is playing.
+
+    Args:
+        track: Mixer track, 0 = master. Omit for every track with signal.
+        seconds: How long to hold the peaks, up to 30. 1.0 in peak means 0 dBFS.
+    """
+    _check("seconds", seconds, 0.05, 30)
+    deadline = time.monotonic() + seconds
+    held: dict[int, list] = {}
+    while True:
+        sample = command("mixer.peaks", track=track)
+        if not sample["playing"]:
+            if not held:
+                raise RuntimeError("FL Studio is not playing, so all meters are silent")
+            break
+        for number, name, peak in sample["peaks"]:
+            held[number] = [name, max(peak, held.get(number, ["", 0])[1])]
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(0.02)
+    return {
+        "tracks": [
+            {
+                "track": number,
+                "name": name,
+                "peak": peak,
+                "db": 20 * math.log10(peak) if peak > 0 else None,
+                "clipping": peak > 1,
+            }
+            for number, (name, peak) in held.items()
+            if track is not None or number == 0 or peak > 0.0001
+        ]
+    }
+
+
+@tool
+def fl_set_effect(
+    track: int,
+    slot: int,
+    mix: float | None = None,
+    enabled: bool | None = None,
+    show_editor: bool | None = None,
+) -> dict:
+    """Change an effect slot: its Mix knob, its on/off switch or its plugin window.
+
+    Args:
+        track: Mixer track, 0 = master.
+        slot: Effect slot 0 to 9.
+        mix: The slot's dry/wet knob, 0 to 1. It scales the whole effect.
+        enabled: False bypasses the effect.
+        show_editor: Show or hide the plugin window.
+    """
+    _check("slot", slot, 0, 9)
+    _check("mix", mix, 0, 1)
+    if mix is None and enabled is None and show_editor is None:
+        raise ValueError("Nothing to set")
+    command(
+        "mixer.set_slot",
+        track=track,
+        slot=slot,
+        mix=mix,
+        enabled=enabled,
+        show_editor=show_editor,
+    )
+
+    def read() -> dict:
+        effects = command("mixer.track", track=track)["effects"]
+        return next(effect for effect in effects if effect["slot"] == slot)
+
+    def done(effect: dict) -> bool:
+        return (mix is None or abs(effect["mix"] - mix) < 0.01) and (
+            enabled is None or effect["enabled"] == enabled
+        )
+
+    effect = wait_for(read, done)
+    if not done(effect):
+        raise RuntimeError(f"FL Studio did not apply the change, the slot is now {effect}")
+    result = {"track": track, **effect}
+    if show_editor is not None:
+        if not show_editor:
+            command("mixer.editor", track=track, slot=slot, close=True)
+        result["editor_focused"] = command("mixer.editor", track=track, slot=slot)["focused"]
+    return result
+
+
+@tool
+def fl_route_track(
+    source: int,
+    target: int,
+    enabled: bool = True,
+    level: float | None = None,
+    only: bool = False,
+) -> dict:
+    """Send one mixer track to another, or remove that route.
+
+    Args:
+        source: Mixer track the audio comes from.
+        target: Mixer track it goes to, 0 = master.
+        enabled: False removes the route.
+        level: Send level 0 to 1 on the fader curve: 0.8 is 0 dB, 0.6 is -6 dB, 1.0 is +5.6 dB.
+            Omit to keep it.
+        only: Remove every other output of source, as for a bus instead of the master.
+    """
+    _check("level", level, 0, 1)
+    if source == target:
+        raise ValueError("A mixer track cannot be routed to itself")
+    if not enabled and (only or level is not None):
+        raise ValueError("only and level need enabled=True")
+    command(
+        "mixer.route", source=source, target=target, enabled=enabled, level=level, only=only
+    )
+
+    def done(info: dict) -> bool:
+        sends = {send["track"]: send["level"] for send in info["sends_to"]}
+        return (
+            (target in sends) == enabled
+            and (level is None or abs(sends[target] - level) < 0.005)
+            and (not only or set(sends) == {target})
+        )
+
+    info = wait_for(lambda: command("mixer.track", track=source), done)
+    if not done(info):
+        raise RuntimeError(f"FL Studio did not apply the route, sends are now {info['sends_to']}")
+    return {"source": source, "name": info["name"], "sends_to": info["sends_to"]}
