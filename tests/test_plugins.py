@@ -1,6 +1,5 @@
-import sys
 from pathlib import Path
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 
 import channels
 import device
@@ -11,12 +10,7 @@ import plugins
 import pytest
 import ui
 
-try:
-    import fl_studio_mcp.library  # noqa: F401
-except ImportError:  # the tools only need find_plugins, which every test here replaces
-    sys.modules["fl_studio_mcp.library"] = ModuleType("fl_studio_mcp.library")
-    sys.modules["fl_studio_mcp.library"].find_plugins = None
-
+from fl_studio_mcp import library
 from fl_studio_mcp.tools import plugins as tools
 
 # A VST: thousands of parameters, nearly all unnamed
@@ -200,8 +194,9 @@ def test_bad_step_count(bridge, steps):
 
 
 def installed(monkeypatch, *names):
-    entries = [SimpleNamespace(name=name, path=Path(__file__)) for name in names]
-    monkeypatch.setattr(tools, "find_plugins", lambda query, kind: entries)
+    entries = [SimpleNamespace(name=name, path=Path(__file__), folder="effect") for name in names]
+    monkeypatch.setattr(library, "find_plugins", lambda query, kind: entries)
+    monkeypatch.setattr(library, "find_effect_presets", lambda query: [])
 
 
 @pytest.fixture

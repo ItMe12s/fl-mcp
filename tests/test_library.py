@@ -57,6 +57,31 @@ def test_presets_are_found_by_name_and_folder(installed):
     assert names(library.find_presets("warm pad")) == ["Warm Pad"]
 
 
+def test_effects_resolve_to_a_plugin_or_a_preset(installed):
+    for effect in ("Fruity Reeverb 2", "Fruity Delay 3"):
+        for name in ("Default", "Large " + effect[-1]):
+            path = installed / f"program/Data/Patches/Plugin presets/Effects/{effect}/{name}.fst"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"x")
+    mine = installed / "user/FL Studio/Presets/Plugin presets/Effects/Fruity Delay 3/Slap.fst"
+    mine.parent.mkdir(parents=True)
+    mine.write_bytes(b"x")
+
+    assert names(library.find_effect_presets("delay")) == ["Default", "Large 3", "Slap"]
+    assert names(library.find_presets("large")) == []
+    assert library.resolve_effect("fruity reeverb 2").name == "Fruity Reeverb 2_x64.fst"
+    assert library.resolve_effect("slap") == mine
+    assert library.resolve_effect("delay default").parent.name == "Fruity Delay 3"
+    assert library.resolve_effect(str(mine)) == mine
+    with pytest.raises(ValueError, match="Fruity Delay 3/Default"):
+        library.resolve_effect("Default")
+    with pytest.raises(ValueError, match="No installed effect"):
+        library.resolve_effect("Sytrus")
+    preset = installed / "program/Data/Patches/Channel presets/Bass/Warm Bass.fst"
+    with pytest.raises(ValueError, match="instrument preset"):
+        library.resolve_effect(str(preset))
+
+
 def test_samples_of_the_packs_or_below_one_folder(installed):
     assert names(library.find_samples()) == ["Kick 1.wav", "Snare.OGG"]
     assert names(library.find_samples("kicks drums")) == ["Kick 1.wav"]

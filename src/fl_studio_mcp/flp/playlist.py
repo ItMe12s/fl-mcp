@@ -330,6 +330,43 @@ def drop_items(project: FlpProject, item: int) -> int:
     return dropped
 
 
+# Playlist track groups
+
+
+GROUPED = 46  # byte of a track record: 1 = belongs to the track above
+
+
+def _tracks(project: FlpProject, arrangement: int) -> list[int]:
+    """Event index of every track record, track 1 first."""
+    start, end = project.arrangement_blocks()[arrangement]
+    return [k for k in range(start, end) if project.events[k][0] == ev.PLAYLIST_TRACK]
+
+
+def grouped_tracks(project: FlpProject, arrangement: int | None = None) -> list[int]:
+    """Tracks that are grouped under the track above them."""
+    records = _tracks(project, project.arrangement(arrangement))
+    return [
+        track for track, k in enumerate(records, 1)
+        if len(project.events[k][1]) > GROUPED and project.events[k][1][GROUPED]
+    ]
+
+
+def group_tracks(project: FlpProject, tracks: list[int], grouped: bool,
+                 arrangement: int | None = None) -> None:
+    """Group tracks under the one above, or take them out. The byte was derived from FL's
+    demos: set on the indented tracks under a named one, never on track 1."""
+    records = _tracks(project, project.arrangement(arrangement))
+    for track in tracks:
+        if grouped and _track(track) == 1:
+            raise FlpError("Track 1 has no track above to be grouped under")
+        if _track(track) > len(records) or len(project.events[records[track - 1]][1]) <= GROUPED:
+            raise FlpError(f"The project stores no settings of track {track} to group it")
+        k = records[track - 1]
+        data = bytearray(project.events[k][1])
+        data[GROUPED] = grouped
+        project.events[k] = (ev.PLAYLIST_TRACK, bytes(data))
+
+
 # Arrangements
 
 

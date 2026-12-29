@@ -65,16 +65,26 @@ def find_plugins(query: str = "", kind: str | None = None) -> list[Item]:
     return _pick(items(), query)
 
 
-def find_presets(query: str = "") -> list[Item]:
-    """Presets of instruments and channels, FL's and the user's."""
+def _presets(query: str, *folders: str) -> list[Item]:
+    """The .fst files below these folders of FL's and the user's presets."""
 
     def items() -> Iterator[Item]:
         for root in (presets_dir(), patches_dir()):
-            for base in (root / "Channel presets", root / "Plugin presets" / "Generators"):
+            for base in (root / folder for folder in folders):
                 for path in sorted(base.rglob("*.fst")):
                     yield Item(path.stem, path.relative_to(base).parent.as_posix(), path)
 
     return _pick(items(), query)
+
+
+def find_presets(query: str = "") -> list[Item]:
+    """Presets of instruments and channels."""
+    return _presets(query, "Channel presets", "Plugin presets/Generators")
+
+
+def find_effect_presets(query: str = "") -> list[Item]:
+    """Presets of effects, filed by the effect's name."""
+    return _presets(query, "Plugin presets/Effects")
 
 
 def _browser_folders() -> Iterator[Path]:
@@ -124,3 +134,27 @@ def resolve_instrument(name: str) -> Path:
         names = ", ".join(item.name for item in found[:8]) or "nothing similar"
         raise ValueError(f"No instrument or preset is exactly {name!r}. Found: {names}")
     return (exact or found)[0].path
+
+
+def resolve_effect(name: str) -> Path:
+    """The .fst for a preset file, an effect's name or an effect preset's name."""
+    if name.lower().endswith(".fst"):
+        path = Path(name).resolve()
+        if not path.is_file():
+            raise ValueError(f"No such preset: {path}")
+        parts = {part.lower() for part in path.parts}
+        if parts & {"generators", "channel presets"}:
+            raise ValueError("That is an instrument preset. Use fl_add_channel for instruments.")
+        return path
+    plugins = find_plugins(name, "effect")
+    found = plugins + find_effect_presets(name)
+    wanted = name.lower().strip()
+    exact = [item for item in found if item.name.lower() == wanted]
+    if not found:
+        raise ValueError(f"No installed effect or effect preset matches {name!r}")
+    # Many effects have a preset of the same name, so only a plugin's own name wins outright
+    choice = exact or found
+    if len(choice) > 1 and not (exact and exact[0] in plugins):
+        names = ", ".join(f"{item.folder}/{item.name}" for item in choice[:15])
+        raise ValueError(f"{name!r} matches several, add the effect's name or use one of: {names}")
+    return choice[0].path

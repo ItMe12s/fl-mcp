@@ -47,6 +47,119 @@ def audio_clip(project: FlpProject, path: str) -> int:
     })
 
 
+def add_layer(project: FlpProject, children: list[int], name: str | None = None) -> int:
+    """A layer channel, which plays these channels together. Returns its index."""
+    index = append(project, "sampler", {
+        ev.CHANNEL_TYPE: bytes([ev.TYPE_LAYER]),
+        ev.CHANNEL_NAME: project.encode(name or "Layer"),
+    })
+    start, end = project.channel_block(index)
+    # No layer in FL's demos has event 132, every sampler has
+    project.events[start:end] = [e for e in project.events[start:end] if e[0] != 132]
+    set_layer(project, index, children)
+    return index
+
+
+def layer_children(project: FlpProject, channel: int) -> list[int]:
+    start, end = project.channel_block(channel)
+    return [number(p) for i, p in project.events[start:end] if i == ev.LAYER_CHILD]
+
+
+def set_layer(project: FlpProject, channel: int, children: list[int]) -> None:
+    """Replace the channels a layer plays. In FL's demos only the layer itself names them."""
+    known = project.channels()
+    if known.get(channel, {}).get("type") != ev.TYPE_LAYER:
+        raise FlpError(f"Channel {channel} is no layer channel")
+    for child in children:
+        if known.get(child, {}).get("type") not in (ev.TYPE_SAMPLER, ev.TYPE_INSTRUMENT):
+            raise FlpError(f"A layer plays samplers and instruments, channel {child} is neither")
+    start, end = project.channel_block(channel)
+    block = [e for e in project.events[start:end] if e[0] != ev.LAYER_CHILD]
+    # FL writes them behind the mixer track
+    target = (ev.CHANNEL_TARGET, ev.CHANNEL_TARGET_OLD)
+    at = next((k + 1 for k, e in enumerate(block) if e[0] in target), len(block))
+    block[at:at] = [(ev.LAYER_CHILD, struct.pack("<H", c)) for c in dict.fromkeys(children)]
+    project.events[start:end] = block
+
+
+# Channel groups of the rack
+
+
+def _group_names(project: FlpProject) -> list[str]:
+    return [project.decode(p) for i, p in project.events if i == ev.CHANNEL_GROUP_NAME]
+
+
+def groups(project: FlpProject) -> dict[str, list[int]]:
+    """Group name to its channels."""
+    names = _group_names(project)
+    out: dict[str, list[int]] = {name: [] for name in names}
+    for index, (start, end) in project.channel_blocks().items():
+        k = project.find(ev.CHANNEL_GROUP, start, end)
+        if k is not None and number(project.events[k][1]) < len(names):
+            out[names[number(project.events[k][1])]].append(index)
+    return out
+
+
+def _add_group(project: FlpProject, name: str) -> int:
+    """The index of the group with this name, which is added if there is none."""
+    names = _group_names(project)
+    if name in names:
+        return names.index(name)
+    # FL writes the names in front of the shown group
+    at = project.find(ev.CHANNEL_FILTER)
+    if at is None:
+        raise FlpError("The project has no channel groups")
+    project.events.insert(at, (ev.CHANNEL_GROUP_NAME, project.encode(name)))
+    return len(names)
+
+
+def move_to_group(project: FlpProject, channels: list[int], name: str) -> None:
+    group = struct.pack("<I", _add_group(project, name))
+    for channel in channels:
+        start, end = project.channel_block(channel)
+        k = project.find(ev.CHANNEL_GROUP, start, end)
+        if k is None:
+            raise FlpError(f"Channel {channel} has no group to change")
+        project.events[k] = (ev.CHANNEL_GROUP, group)
+
+
+def _existing_group(project: FlpProject, name: str) -> int:
+    names = _group_names(project)
+    if name not in names:
+        raise FlpError(f"No channel group {name!r}; there are {names}")
+    return names.index(name)
+
+
+def _name_events(project: FlpProject) -> list[int]:
+    return [k for k, (i, _) in enumerate(project.events) if i == ev.CHANNEL_GROUP_NAME]
+
+
+def rename_group(project: FlpProject, name: str, new_name: str) -> None:
+    index = _existing_group(project, name)
+    if not new_name or new_name in _group_names(project):
+        raise FlpError(f"The new name {new_name!r} is empty or taken")
+    k = _name_events(project)[index]
+    project.events[k] = (ev.CHANNEL_GROUP_NAME, project.encode(new_name))
+
+
+def delete_group(project: FlpProject, name: str) -> None:
+    """Remove a group. Its channels go to "Unsorted"."""
+    if name == "Unsorted":
+        raise FlpError("Unsorted is where the channels of a deleted group go, it stays")
+    _existing_group(project, name)
+    if members := groups(project)[name]:
+        move_to_group(project, members, "Unsorted")
+    gone = _existing_group(project, name)
+    del project.events[_name_events(project)[gone]]
+    # Later groups move up, in the channels and in the group the rack shows
+    for k, (event_id, payload) in enumerate(project.events):
+        if event_id in (ev.CHANNEL_GROUP, ev.CHANNEL_FILTER):
+            value = int.from_bytes(payload, "little", signed=True)
+            if value >= gone:
+                value = -1 if value == gone else value - 1
+                project.events[k] = (event_id, value.to_bytes(len(payload), "little", signed=True))
+
+
 def clone(project: FlpProject, channel: int, name: str | None = None) -> int:
     """Copy a channel with all its settings, without its notes. Returns the copy's index."""
     start, end = project.channel_block(channel)

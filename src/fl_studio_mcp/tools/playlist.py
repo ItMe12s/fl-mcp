@@ -2,15 +2,37 @@
 
 from __future__ import annotations
 
-from ..core import tool
+from typing import NotRequired, TypedDict
+
+from ..core import strict, tool
+from ..flp import FlpProject, markers, playlist
+from ..flp import channels as flp_channels
 from ..link import command, wait_for
+from ..project import edit_open_project
+
+
+@strict
+class MarkerEdit(TypedDict):
+    marker: int
+    name: NotRequired[str]
+    beat: NotRequired[float]
+    numerator: NotRequired[int]
+    denominator: NotRequired[int]
+    delete: NotRequired[bool]
+
+
+@strict
+class TimeSignature(TypedDict):
+    beat: float
+    numerator: int
+    denominator: int
 
 
 @tool
 def fl_get_playlist() -> dict:
     """Time markers in order (FL does not tell their positions), the track count, and the tracks
     that were named, colored, muted or soloed. If unlisted_muted is true, the others are muted.
-    The clips are in fl_get_clips."""
+    The clips, and the markers' positions, are in fl_get_clips."""
     return {**command("playlist.tracks"), "markers": command("playlist.markers")}
 
 
@@ -40,6 +62,78 @@ def fl_set_playlist_track(
         lambda: command("playlist.tracks", track=track),
         lambda info: all(info[k] == v for k, v in expected.items() if v is not None),
     )
+
+
+@tool
+def fl_edit_markers(
+    edits: list[MarkerEdit] | None = None,
+    time_signatures: list[TimeSignature] | None = None,
+    arrangement: int | None = None,
+) -> dict:
+    """Rename, move or delete time markers, and add or change time signatures. Reloads the
+    project.
+
+    Args:
+        edits: Each has marker (number from fl_get_clips) and any of name, beat, delete, and
+            for a time signature change numerator and denominator.
+        time_signatures: New changes, each {"beat", "numerator" 1-16, "denominator" 2, 4, 8 or
+            16}. Put them on a bar line.
+        arrangement: Arrangement index (default: the current one).
+    """
+    if not (edits or time_signatures):
+        raise ValueError("Nothing to change")
+
+    def change(project: FlpProject) -> dict:
+        markers.edit(project, edits or [], time_signatures or [], arrangement)
+        return {"markers": markers.read(project, arrangement)}
+
+    return edit_open_project(change)
+
+
+@tool
+def fl_set_group(
+    name: str | None = None,
+    channels: list[int] | None = None,
+    new_name: str | None = None,
+    delete: bool = False,
+    tracks: list[int] | None = None,
+    grouped: bool = True,
+    arrangement: int | None = None,
+) -> dict:
+    """Group channels in the channel rack, or group playlist tracks. Reloads the project.
+
+    For the rack give name and one of channels, new_name or delete. For the playlist give
+    tracks.
+
+    Args:
+        name: Channel group. It is made if channels are put into a new one.
+        channels: Channel indexes to move into the group.
+        new_name: Rename the group.
+        delete: Remove the group; its channels go to "Unsorted".
+        tracks: Playlist tracks (2-500) to group under the track above the first of them.
+        grouped: False takes the tracks out of their group.
+        arrangement: Arrangement of the tracks (default: the current one).
+    """
+    actions = sum((bool(channels), new_name is not None, delete))
+    if tracks:
+        if name is not None or actions:
+            raise ValueError("Give either tracks or a channel group, not both")
+    elif not name or actions != 1:
+        raise ValueError("Give name and one of channels, new_name or delete, or tracks")
+
+    def change(project: FlpProject) -> dict:
+        if tracks:
+            playlist.group_tracks(project, tracks, grouped, arrangement)
+            return {"grouped_tracks": playlist.grouped_tracks(project, arrangement)}
+        if channels:
+            flp_channels.move_to_group(project, channels, name)
+        elif delete:
+            flp_channels.delete_group(project, name)
+        else:
+            flp_channels.rename_group(project, name, new_name)
+        return {"channel_groups": flp_channels.groups(project)}
+
+    return edit_open_project(change)
 
 
 def _marker_names() -> list[str]:

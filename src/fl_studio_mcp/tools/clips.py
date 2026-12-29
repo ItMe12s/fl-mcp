@@ -7,6 +7,7 @@ from fl_studio_mcp import audio
 from fl_studio_mcp.core import strict, tool
 from fl_studio_mcp.flp import FlpProject, automation, mixer, notes, playlist
 from fl_studio_mcp.flp import channels as flp_channels
+from fl_studio_mcp.flp import markers as flp_markers
 from fl_studio_mcp.flp.events import TYPE_AUTOMATION
 from fl_studio_mcp.project import edit_open_project, read_open_project
 
@@ -54,6 +55,9 @@ def fl_get_clips(arrangement: int | None = None) -> dict:
     """List the clips on the playlist, the patterns and the arrangements. Fails while there
     are unsaved changes.
 
+    Also the time markers with their positions, the channel rack's groups and the playlist
+    tracks grouped under the track above.
+
     Args:
         arrangement: Arrangement index (default: the current one).
     """
@@ -62,6 +66,9 @@ def fl_get_clips(arrangement: int | None = None) -> dict:
         "arrangement": project.arrangement(arrangement),
         "arrangements": playlist.arrangements(project),
         "clips": playlist.read(project, arrangement),
+        "markers": flp_markers.read(project, arrangement),
+        "channel_groups": flp_channels.groups(project),
+        "grouped_tracks": playlist.grouped_tracks(project, arrangement),
         "patterns": [
             {"pattern": n, "name": name, "length_beats": notes.pattern_beats(project, n)}
             for n, name in project.patterns().items()
@@ -276,6 +283,7 @@ def fl_delete(
     channels: list[int] | None = None,
     effects: list[dict] | None = None,
     arrangement: int | None = None,
+    markers: list[int] | None = None,
 ) -> dict:
     """Delete clips, patterns, channels and mixer effects. Reloads the project.
 
@@ -287,9 +295,10 @@ def fl_delete(
         patterns: Pattern numbers.
         channels: Channel indexes, as they are before the call.
         effects: Each {"track": mixer track, "slot": 0-9}.
-        arrangement: Where the clips are (default: the current one).
+        arrangement: Where the clips and markers are (default: the current one).
+        markers: Time marker numbers from fl_get_clips.
     """
-    if not (clips or patterns or channels or effects):
+    if not (clips or patterns or channels or effects or markers):
         raise ValueError("Nothing to delete")
 
     def change(project: FlpProject) -> dict:
@@ -297,6 +306,9 @@ def fl_delete(
         if clips:
             playlist.remove(project, clips, arrangement)
             gone = len(set(clips))
+        if markers:
+            doomed = [{"marker": n, "delete": True} for n in set(markers)]
+            flp_markers.edit(project, doomed, arrangement=arrangement)
         for effect in effects or []:
             mixer.remove_effect(project, effect["track"], effect["slot"])
         for number in patterns or []:
@@ -304,7 +316,9 @@ def fl_delete(
         # Highest first, so the other indexes stay valid
         for index in sorted(set(channels or []), reverse=True):
             gone += flp_channels.remove(project, index)
+        left = {"markers": flp_markers.read(project, arrangement)} if markers else {}
         return {
+            **left,
             "clips_deleted": gone,
             "channels": {index: c["name"] for index, c in project.channels().items()},
             "patterns": project.patterns(),

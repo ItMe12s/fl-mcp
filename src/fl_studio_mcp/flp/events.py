@@ -23,6 +23,7 @@ CURRENT_ARRANGEMENT = 100
 CHANNEL_TARGET = 104
 # Four bytes
 CHANNEL_GROUP = 145
+CHANNEL_FILTER = 146  # the group the rack shows, -1 is all
 TEMPO = 156
 PATTERN_LENGTH = 164  # ticks, only for patterns with a set length
 SHORT_172 = 172
@@ -46,13 +47,20 @@ PLAYLIST = 233
 AUTOMATION_DATA = 234
 MIXER_TRACK = 236
 PLAYLIST_TRACK = 238
+CHANNEL_GROUP_NAME = 231  # one per group, CHANNEL_GROUP is an index into them
+# A time marker: MARKER (position, kind in the top byte), then the others
+MARKER = 148
+MARKER_NUMERATOR = 33
+MARKER_DENOMINATOR = 34
+MARKER_NAME = 205
+MARKER_EVENTS = {MARKER, MARKER_NUMERATOR, MARKER_DENOMINATOR, 45, 46, 101, 168, MARKER_NAME}
 ARRANGEMENT_NAME = 241
 
 # Everything FL writes after a PATTERN_NEW, before and after the channels
 PATTERN_EVENTS = {
     NOTES, PATTERN_CONTROLS, 160, 161, PATTERN_NAME, 150, 157, 158, 25, 26, 162, PATTERN_LENGTH,
     52, 171, 252, 253,
-    148, 33, 34, 45, 46, 101, 168, 205,  # a time marker inside the pattern
+    *MARKER_EVENTS,  # a time marker inside the pattern
 }
 
 TYPE_SAMPLER, TYPE_INSTRUMENT, TYPE_LAYER, TYPE_AUDIO, TYPE_AUTOMATION = 0, 2, 3, 4, 5

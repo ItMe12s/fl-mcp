@@ -17,12 +17,12 @@ LOAD_TIMEOUT = 30.0
 
 @tool
 def fl_find(
-    kind: Literal["instrument", "effect", "preset", "sample"],
+    kind: Literal["instrument", "effect", "preset", "effect_preset", "sample"],
     query: str = "",
     folder: str | None = None,
     limit: int = 25,
 ) -> dict:
-    """Search what is installed: instruments, effects, instrument presets, audio samples.
+    """Search what is installed: instruments, effects, their presets, audio samples.
 
     Args:
         kind: What to look for.
@@ -33,6 +33,8 @@ def fl_find(
     """
     if kind == "preset":
         found = library.find_presets(query)
+    elif kind == "effect_preset":
+        found = library.find_effect_presets(query)
     elif kind == "sample":
         found = library.find_samples(query, folder)
     else:
@@ -91,10 +93,11 @@ def fl_add_channel(
     name: str | None = None,
     mixer_track: int | None = None,
     volume: float | None = None,
+    layer: list[int] | None = None,
 ) -> dict:
-    """Add a channel: an instrument, a sample, or a copy of another channel.
+    """Add a channel: an instrument, a sample, a copy of another channel, or a layer.
 
-    Cloning copies every setting but no notes, and reloads the project.
+    Cloning copies every setting but no notes. Cloning or layering reloads the project.
 
     Args:
         instrument: Instrument name, preset name or .fst path, see fl_find.
@@ -103,32 +106,39 @@ def fl_add_channel(
         name: Name of the new channel.
         mixer_track: Mixer track to route it to.
         volume: 0.0 to 1.0.
+        layer: Channels a new layer channel plays together.
     """
-    if sum(source is not None for source in (instrument, sample, clone)) != 1:
-        raise ValueError("Give exactly one of instrument, sample or clone")
+    if sum(source is not None for source in (instrument, sample, clone, layer)) != 1:
+        raise ValueError("Give exactly one of instrument, sample, clone or layer")
     if volume is not None and not 0 <= volume <= 1:
         raise ValueError("volume must be from 0 to 1")
     if clone is not None:
         index = edit_open_project(lambda p: channels.clone(p, clone, name))
+    elif layer is not None:
+        index = edit_open_project(lambda p: channels.add_layer(p, layer, name))
     elif sample is not None:
         file = _sample(sample)
         index = _add_sample(file, name or file.stem)
     else:
         index = _add(library.resolve_instrument(instrument))
-    changes = {"name": None if clone is not None else name, "mixer_track": mixer_track,
+    changes = {"name": name if instrument or sample else None, "mixer_track": mixer_track,
                "volume": volume}
     if any(value is not None for value in changes.values()):
         command("channels.set", channel=index, **changes)
-    return wait_for(
+    made = wait_for(
         lambda: _describe(index),
         lambda c: (not name or c["name"] == name)
         and (mixer_track is None or c["mixer_track"] == mixer_track),
     )
+    return made if layer is None else {**made, "layer": list(dict.fromkeys(layer))}
 
 
 @tool
 def fl_replace_sound(
-    channel: int, instrument: str | None = None, sample: str | None = None
+    channel: int,
+    instrument: str | None = None,
+    sample: str | None = None,
+    layer: list[int] | None = None,
 ) -> dict:
     """Give a channel another sound. Notes, name, color, volume, pan and mixer track stay. Reloads
     the project.
@@ -137,9 +147,13 @@ def fl_replace_sound(
         channel: Channel index.
         instrument: Instrument name, preset name or .fst path, see fl_find.
         sample: Audio file, for a sampler or audio clip channel; its settings stay too.
+        layer: For a layer channel: the channels it plays from now on.
     """
-    if (instrument is None) == (sample is None):
-        raise ValueError("Give either instrument or sample")
+    if sum(source is not None for source in (instrument, sample, layer)) != 1:
+        raise ValueError("Give one of instrument, sample or layer")
+    if layer is not None:
+        edit_open_project(lambda p: channels.set_layer(p, channel, layer))
+        return {**_describe(channel), "layer": list(dict.fromkeys(layer))}
     if sample is not None:
         path = str(_sample(sample))
         edit_open_project(lambda p: channels.set_sample(p, channel, path))

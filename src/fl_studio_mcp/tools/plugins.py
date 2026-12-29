@@ -6,7 +6,7 @@ import time
 from typing import TypedDict
 
 from fl_studio_mcp.core import strict, tool
-from fl_studio_mcp.library import find_plugins
+from fl_studio_mcp.library import resolve_effect
 from fl_studio_mcp.link import command, wait_for
 
 # Plugins round to their own steps: 0.6 can read back as 0.60013
@@ -25,16 +25,10 @@ def fl_load_effect(track: int, name: str) -> dict:
 
     Args:
         track: Mixer track, 0 = master.
-        name: Installed effect, e.g. "Fruity Reeverb 2".
+        name: Installed effect, e.g. "Fruity Reeverb 2", or an effect preset's name or .fst
+            path, see fl_find.
     """
-    matches = find_plugins(name, "effect")
-    exact = [entry for entry in matches if entry.name.lower() == name.strip().lower()]
-    if not matches:
-        raise ValueError(f"No installed effect matches {name!r}")
-    if not exact and len(matches) > 1:
-        names = [entry.name for entry in matches[:15]]
-        raise ValueError(f"{name!r} matches several effects, use one of: {names}")
-    path = str((exact or matches)[0].path)
+    path = str(resolve_effect(name))
     # Big plugins take seconds to load, and FL answers nothing meanwhile
     before = command("mixer.load", track=track, preset_path=path, timeout=30)
 
