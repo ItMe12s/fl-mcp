@@ -6,6 +6,7 @@ answer comes back in a second JSON file.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import time
@@ -82,16 +83,15 @@ def close() -> None:
 
 def _await_answer(path: Path, request_id: str, timeout: float) -> dict[str, Any]:
     deadline = time.monotonic() + timeout
+    pause = 0.001  # FL mostly answers in 2 ms
     while time.monotonic() < deadline:
-        try:
+        with contextlib.suppress(OSError, ValueError):  # not there yet, or half written
             answer = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):  # not there yet, or half written
-            time.sleep(POLL)
-            continue
-        if answer.pop("id", None) == request_id:
-            path.unlink(missing_ok=True)
-            return answer
-        time.sleep(POLL)  # a late answer to an earlier command
+            if answer.pop("id", None) == request_id:  # else a late answer to an earlier command
+                path.unlink(missing_ok=True)
+                return answer
+        time.sleep(pause)
+        pause = min(pause * 1.5, POLL)
     raise RuntimeError(
         f"FL Studio did not answer within {timeout:g} s. Check that it runs, shows no dialog and "
         "has the FL Studio MCP Controller enabled in Options > MIDI settings."

@@ -11,6 +11,7 @@ import contextlib
 import os
 import re
 import shutil
+import struct
 import time
 import winreg
 from collections.abc import Callable
@@ -24,7 +25,9 @@ from fl_mcp.live.link import command, controller_dir, settings_dir
 SAVE_TIMEOUT = 15.0
 LOAD_TIMEOUT = 60.0
 DIALOG_GRACE = 2.0
-POLL = 0.5
+POLL = 0.05
+LOAD_POLL = 0.01  # must see a mark that FL shows for 0.03 s, see wait_loaded
+SETTLE = 0.5
 BACKUPS_KEPT = 10
 
 _remembered: Path | None = None
@@ -69,12 +72,26 @@ def recent_projects() -> list[Path]:
     return found
 
 
-def title_name() -> str | None:
-    """File name of the open project, or None if it is untitled."""
+def title_name(loading: Path | None = None) -> str | None:
+    """File name of the open project, or None if it is untitled.
+
+    If the project has a title in its info and shows that on opening, FL's window has it in the
+    place of the file name. Then the files that could be open are asked for their title.
+    """
     main = app.main_window()
     if main is None:
         raise RuntimeError("FL Studio is not running. Start it with fl_start.")
-    return app.project_file_name(main.title)
+    name = app.project_file_name(main.title)
+    shown = re.match(r"(.+?)\s+[-\u2013\u2014]\s+FL Studio", main.title)
+    if name or not shown:
+        return name
+    for path in ([loading] if loading else _last_project() + recent_projects()):
+        with contextlib.suppress(OSError, ValueError, struct.error):
+            if FlpProject.load(path).title.strip() == shown[1].strip():
+                return path.name
+    raise RuntimeError(
+        f"Cannot tell which file {shown[1]!r} is. Open it with fl_start and its path."
+    )
 
 
 def candidates(name: str) -> list[Path]:
@@ -142,8 +159,8 @@ def save_project(known: Path | None = None) -> Path:
     deadline = time.monotonic() + SAVE_TIMEOUT
     dialog_since = None
     last: dict[Path, tuple[int, int]] = {}
+    pause = POLL
     while time.monotonic() < deadline:
-        time.sleep(POLL)
         dialog_since = _raise_if_dialog(dialog_since)
         now = {path: _stamp(path) for path in before if path.is_file()}
         for path, stamp in now.items():
@@ -153,7 +170,12 @@ def save_project(known: Path | None = None) -> Path:
                 if path in old:
                     make_backup(path, old[path], before[path][0])
                 return path
+        if now == before:
+            # FL 26 answers once the file is written, 7 MB too. If this one is still to write
+            # it, a short stop in between must not count as the end
+            pause = SETTLE
         last = now
+        time.sleep(pause)
     listed = ", ".join(str(p) for p in before)
     raise RuntimeError(
         f"FL was told to save, but {listed} did not change, so it is not the open project's "
@@ -224,18 +246,30 @@ def _reload(path: Path) -> None:
 
 
 def wait_loaded(path: Path) -> None:
-    """Wait until FL has finished loading `path` and answers again."""
+    """Wait until FL has finished loading `path` and answers again.
+
+    About 0.1 s after it has loaded, FL (26.2.3) marks the project as changed for 0.03 to 0.2 s.
+    Before that is over, a tool would find changes nobody made. If it does not come, SETTLE is
+    long enough.
+    """
     deadline = time.monotonic() + LOAD_TIMEOUT
-    dialog_since = None
+    dialog_since = loaded_since = None
+    marked_changed = False
     while time.monotonic() < deadline:
-        time.sleep(POLL)
+        time.sleep(LOAD_POLL)
         dialog_since = _raise_if_dialog(dialog_since)
         if dialog_since:
             continue
         try:
-            loaded = not command("session.is_marked")
-            same = (title_name() or "").lower() == path.name.lower()
-            if loaded and same and not app.has_unsaved_changes():
+            if loaded_since is None:
+                if command("session.is_marked"):
+                    continue
+                if (title_name(path) or "").lower() != path.name.lower():
+                    continue
+                loaded_since = time.monotonic()
+            if app.has_unsaved_changes():
+                marked_changed = True
+            elif marked_changed or time.monotonic() - loaded_since >= SETTLE:
                 return
         except RuntimeError:  # FL does not answer while it loads
             continue

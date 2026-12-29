@@ -19,9 +19,9 @@ def fl_status() -> dict:
     main = app.main_window()
     if main is None:
         return {"running": False}
-    name = app.project_file_name(main.title)
-    out = {"running": True, "project": name, "path": None, "dialog": app.open_dialog()}
+    out = {"running": True, "project": None, "path": None, "dialog": app.open_dialog()}
     try:
+        out["project"] = name = project.title_name()
         close()  # a restarted loopMIDI needs a new connection
         out |= {"connected": True, **command("session.state"), "focus": command("overview.focus")}
         if name:

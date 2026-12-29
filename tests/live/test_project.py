@@ -93,7 +93,8 @@ def fl(monkeypatch, tmp_path):
     monkeypatch.setattr(project, "_memory_file", lambda: tmp_path / "mcp_project.txt")
     monkeypatch.setattr(project, "recent_projects", lambda: [path])
     monkeypatch.setattr(project, "settings_dir", lambda: tmp_path / "FL Studio" / "Settings")
-    for name, value in (("POLL", 0.002), ("SAVE_TIMEOUT", 0.25), ("LOAD_TIMEOUT", 0.25),
+    for name, value in (("POLL", 0.002), ("LOAD_POLL", 0.002), ("SETTLE", 0.004),
+                        ("SAVE_TIMEOUT", 0.25), ("LOAD_TIMEOUT", 0.25),
                         ("DIALOG_GRACE", 0.01)):
         monkeypatch.setattr(project, name, value)
     monkeypatch.setattr(app, "PLAY_WAIT", 0.05)
@@ -788,3 +789,31 @@ def test_closing_with_save_keeps_a_backup_of_the_last_save(monkeypatch):
     done.clear()
     projects.fl_close("discard")
     assert done == ["close"]
+
+
+def test_loading_waits_until_fl_takes_its_changed_mark_back(fl, monkeypatch):
+    # Loaded at once, then marked as changed for two looks
+    looks = iter([False, True, True, False])
+    seen = []
+
+    def unsaved():
+        seen.append(next(looks))
+        return seen[-1]
+
+    monkeypatch.setattr(project, "SETTLE", 60)
+    monkeypatch.setattr(app, "has_unsaved_changes", unsaved)
+    project.wait_loaded(fl.path)
+    assert seen == [False, True, True, False]
+
+
+def test_a_title_in_the_project_info_stands_for_the_file(fl):
+    flp = FlpProject.load(fl.path)
+    flp.events.insert(1, (194, flp.encode("Never Out")))
+    flp.save(fl.path)
+    fl.title = "Never Out - FL Studio 2026"
+    assert project.title_name() == "song.flp"
+    fl.title = "Another - FL Studio 2026"
+    with pytest.raises(RuntimeError, match="which file 'Another' is"):
+        project.title_name()
+    fl.title = "FL Studio 2026"
+    assert project.title_name() is None
