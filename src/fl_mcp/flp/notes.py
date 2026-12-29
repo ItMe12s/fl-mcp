@@ -32,12 +32,10 @@ def _whole(note: dict, field: str, default: int | None, low: int, high: int) -> 
     return value
 
 
-
 def _check(project: FlpProject, pattern: int, channel: int) -> None:
     if not 1 <= pattern <= MAX_PATTERN:
         raise FlpError(f"Pattern must be from 1 to {MAX_PATTERN}, got {pattern}")
-    project.channel_block(channel)
-    if project.channels()[channel]["type"] in (ev.TYPE_AUDIO, ev.TYPE_AUTOMATION):
+    if project.channel_type(channel) in (ev.TYPE_AUDIO, ev.TYPE_AUTOMATION):
         raise FlpError(f"Channel {channel} is an audio or automation clip and plays no notes")
 
 

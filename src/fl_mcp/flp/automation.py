@@ -58,7 +58,7 @@ def _encode(old: bytes, points: list[tuple[float, float, float, int]]) -> bytes:
 
 def _find(project: FlpProject, channel: int) -> int:
     k = project.find(ev.AUTOMATION_DATA, *project.channel_block(channel))
-    if k is None or project.channels()[channel]["type"] != ev.TYPE_AUTOMATION:
+    if k is None or project.channel_type(channel) != ev.TYPE_AUTOMATION:
         raise FlpError(f"Channel {channel} is not an automation clip")
     return k
 

@@ -192,7 +192,7 @@ class _Sound:
 
     def __init__(self, project: FlpProject, channel: int) -> None:
         block = project.channel_block(channel)
-        kind = project.channels()[channel]["type"]
+        kind = project.channel_type(channel)
         if kind == ev.TYPE_AUTOMATION:
             raise FlpError(f"Channel {channel} is an automation clip")
         self.project = project

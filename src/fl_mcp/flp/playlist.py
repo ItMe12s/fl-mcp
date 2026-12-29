@@ -2,6 +2,9 @@
 
 import math
 import struct
+from collections import defaultdict
+from collections.abc import Callable
+from functools import cache, partial
 
 from fl_mcp.flp import automation, channels, notes
 from fl_mcp.flp import events as ev
@@ -148,19 +151,23 @@ def _track(track: int) -> int:
     return track
 
 
-def _resolve(project: FlpProject, spec: dict) -> tuple[int, float]:
-    """Playlist item and default length in beats of one new clip."""
+def _resolve(project: FlpProject, spec: dict, known: dict[int, dict], patterns: dict[int, str],
+             beats: Callable[[int], float]) -> tuple[int, float]:
+    """Playlist item and default length in beats of one new clip. `known` are the channels,
+    where an audio channel made here is added; `beats` gives a pattern's length."""
     sources = [key for key in ("pattern", "channel", "audio_file") if spec.get(key) is not None]
     if len(sources) != 1:
         raise FlpError("Each clip needs exactly one of pattern, channel or audio_file")
     source, value = sources[0], spec[sources[0]]
     if source == "pattern":
-        if value not in project.patterns():
-            raise FlpError(f"Pattern {value} does not exist; there are {[*project.patterns()]}")
-        return ev.PATTERN_ITEM + value, notes.pattern_beats(project, value)
+        if value not in patterns:
+            raise FlpError(f"Pattern {value} does not exist; there are {[*patterns]}")
+        return ev.PATTERN_ITEM + value, beats(value)
     if source == "audio_file":
-        return channels.audio_clip(project, value), spec["seconds"] * project.tempo / 60
-    kind = project.channels().get(value, {}).get("type")
+        channel = channels.audio_clip(project, value)
+        known.setdefault(channel, {"type": ev.TYPE_AUDIO})
+        return channel, spec["seconds"] * project.tempo / 60
+    kind = known.get(value, {}).get("type")
     if kind == ev.TYPE_AUTOMATION:
         return value, project.whole_bars(automation.points(project, value)[-1]["beat"])
     if kind != ev.TYPE_AUDIO:
@@ -175,15 +182,18 @@ def add(project: FlpProject, specs: list[dict], arrangement: int | None = None) 
     size = _editable_size(project)
     arrangement = project.arrangement(arrangement)
     # Bytes past the known layout are copied from a clip FL wrote
-    known = (clip for i in project.arrangement_blocks() for clip in _read(project, i))
-    extra = next(known, b"")[88:]
+    existing = (clip for i in project.arrangement_blocks() for clip in _read(project, i))
+    extra = next(existing, b"")[88:]
+    known = project.channels()
+    patterns = project.patterns()
+    beats = cache(partial(notes.pattern_beats, project))
     made = []
     for spec in specs:
         track = _track(spec["track"])
         start, offset = spec["start_beat"], spec.get("offset_beats") or 0
         project.ticks(start, "Start")
         project.ticks(offset, "Offset")
-        item, full = _resolve(project, spec)
+        item, full = _resolve(project, spec, known, patterns, beats)
         if offset >= full:
             raise FlpError(f"offset_beats must be below the length of {full:g} beats")
         length = full - offset if spec.get("length_beats") is None else spec["length_beats"]
@@ -199,7 +209,7 @@ def add(project: FlpProject, specs: list[dict], arrangement: int | None = None) 
             )
             clip += extra
             if offset:
-                _trim(project, clip, offset)
+                _trim(project, clip, offset, known)
             made.append(clip)
             start, offset = start + part, 0
     _store(project, arrangement, _read(project, arrangement) + made)
@@ -207,12 +217,12 @@ def add(project: FlpProject, specs: list[dict], arrangement: int | None = None) 
 
 
 def _names_of(project: FlpProject, arrangement: int, clips: list[bytearray]) -> list[str]:
-    left = list(_named(project, arrangement).items())
-    names = []
-    for clip in clips:
-        k = next(k for k, (_, found) in enumerate(left) if found == clip)
-        names.append(left.pop(k)[0])
-    return names
+    """The name of each of these clips as stored now; equal clips get one name each."""
+    names = defaultdict(list)
+    for name, clip in _named(project, arrangement).items():
+        names[bytes(clip)].append(name)
+    left = {clip: iter(found) for clip, found in names.items()}
+    return [next(left[bytes(clip)]) for clip in clips]
 
 
 def _trim_unit(project: FlpProject, item: int, known: dict[int, dict]) -> float:
@@ -223,7 +233,7 @@ def _trim_unit(project: FlpProject, item: int, known: dict[int, dict]) -> float:
     return 1 if is_automation else 60000 / project.tempo
 
 
-def _trim(project: FlpProject, clip: bytearray, offset: float) -> None:
+def _trim(project: FlpProject, clip: bytearray, offset: float, known: dict[int, dict]) -> None:
     """Make the clip start this many beats into its pattern or file."""
     start = project.ticks(offset, "Offset")
     length = number(clip[8:12])
@@ -231,7 +241,7 @@ def _trim(project: FlpProject, clip: bytearray, offset: float) -> None:
     if item > ev.PATTERN_ITEM:
         struct.pack_into("<II", clip, 24, start, start + length)
     else:
-        unit = _trim_unit(project, item, project.channels())
+        unit = _trim_unit(project, item, known)
         struct.pack_into("<ff", clip, 24, offset * unit, (offset + length / project.ppq) * unit)
 
 
@@ -257,12 +267,15 @@ def _pick(project: FlpProject, arrangement: int | None,
 
 
 def _without(clips: list[bytearray], gone: list[bytearray]) -> list[bytearray]:
-    return [clip for clip in clips if not any(clip is other for other in gone)]
+    ids = {id(clip) for clip in gone}  # by identity, clips can be equal
+    return [clip for clip in clips if id(clip) not in ids]
 
 
 def edit(project: FlpProject, edits: list[dict], arrangement: int | None = None) -> list[str]:
     """Move, resize, trim or mute clips. Returns their names now."""
     arrangement, clips, picked = _pick(project, arrangement, [e["clip"] for e in edits])
+    known = project.channels()
+    beats = cache(partial(notes.pattern_beats, project))
     for change, clip in zip(edits, picked, strict=True):
         if change.get("start_beat") is not None:
             struct.pack_into("<I", clip, 0, project.ticks(change["start_beat"], "Start"))
@@ -277,16 +290,16 @@ def edit(project: FlpProject, edits: list[dict], arrangement: int | None = None)
             item = number(clip[6:8])
             offset = change.get("offset_beats")
             if offset is None:
-                offset = _offset(clip, _trim_unit(project, item, project.channels()))
+                offset = _offset(clip, _trim_unit(project, item, known))
             if item > ev.PATTERN_ITEM:
-                full = notes.pattern_beats(project, item - ev.PATTERN_ITEM)
+                full = beats(item - ev.PATTERN_ITEM)
                 if (offset or 0) + number(clip[8:12]) / project.ppq > full + 1e-6:
                     raise FlpError(
                         f"Clip {change['clip']} would be longer than its pattern of {full:g} "
                         "beats, which FL does not repeat in one clip. Add more clips"
                     )
             if offset is not None:
-                _trim(project, clip, offset)
+                _trim(project, clip, offset, known)
     _store(project, arrangement, clips)
     return _names_of(project, arrangement, picked)
 
@@ -306,13 +319,14 @@ def split(project: FlpProject, name: str, beats: list[float],
     if not cuts or cuts[0] <= start or cuts[-1] >= end:
         raise FlpError(f"Cuts must be inside {name}, {start / project.ppq:g} to "
                        f"{end / project.ppq:g}")
-    offset = _offset(clip, _trim_unit(project, number(clip[6:8]), project.channels())) or 0.0
+    known = project.channels()
+    offset = _offset(clip, _trim_unit(project, number(clip[6:8]), known)) or 0.0
     parts = []
     for left, right in zip([start, *cuts], [*cuts, end], strict=True):
         part = bytearray(clip)
         struct.pack_into("<I", part, 0, left)
         struct.pack_into("<I", part, 8, right - left)
-        _trim(project, part, offset + (left - start) / project.ppq)
+        _trim(project, part, offset + (left - start) / project.ppq, known)
         parts.append(part)
     _store(project, arrangement, _without(clips, [clip]) + parts)
     return _names_of(project, arrangement, parts)

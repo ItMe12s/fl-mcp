@@ -81,6 +81,12 @@ class FlpProject:
     def encode(self, text: str) -> bytes:
         return (text + "\0").encode(self._codec, "replace")
 
+    @property
+    def title(self) -> str:
+        """The title in the project's info."""
+        k = self.find(ev.TITLE)
+        return "" if k is None else self.decode(self.events[k][1])
+
     # Time
 
     @property
@@ -129,6 +135,11 @@ class FlpProject:
         if channel not in blocks:
             raise FlpError(f"No channel {channel}; channels: {list(blocks)}")
         return blocks[channel]
+
+    def channel_type(self, channel: int) -> int:
+        """The type of a channel that must exist, without reading all the others."""
+        start, end = self.channel_block(channel)
+        return number(dict(self.events[start:end]).get(ev.CHANNEL_TYPE, b""))
 
     def channels(self) -> dict[int, dict]:
         """Channel index to type, name, sample file, mixer track and whether it is on."""

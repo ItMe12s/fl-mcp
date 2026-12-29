@@ -29,6 +29,7 @@ PATTERN_LENGTH = 164  # ticks, only for patterns with a set length
 SHORT_172 = 172
 # Any size
 PATTERN_NAME = 193
+TITLE = 194
 SAMPLE_PATH = 196
 VERSION = 199
 PLUGIN_ID = 201

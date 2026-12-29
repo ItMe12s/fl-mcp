@@ -62,8 +62,9 @@ def add_layer(project: FlpProject, children: list[int], name: str | None = None)
 
 def layers(project: FlpProject) -> dict[int, list[int]]:
     """Layer channel to the channels it plays."""
+    blocks = project.channel_blocks()
     return {
-        index: [number(p) for i, p in project.events[slice(*project.channel_block(index))]
+        index: [number(p) for i, p in project.events[slice(*blocks[index])]
                 if i == ev.LAYER_CHILD]
         for index, channel in project.channels().items() if channel["type"] == ev.TYPE_LAYER
     }
@@ -119,8 +120,10 @@ def _add_group(project: FlpProject, name: str) -> int:
 
 def move_to_group(project: FlpProject, channels: list[int], name: str) -> None:
     group = struct.pack("<I", _add_group(project, name))
+    blocks = project.channel_blocks()
     for channel in channels:
-        start, end = project.channel_block(channel)
+        # channel_block raises for a channel that is not there
+        start, end = blocks.get(channel) or project.channel_block(channel)
         k = project.find(ev.CHANNEL_GROUP, start, end)
         if k is None:
             raise FlpError(f"Channel {channel} has no group to change")
@@ -177,7 +180,7 @@ def clone(project: FlpProject, channel: int, name: str | None = None) -> int:
 def set_sample(project: FlpProject, channel: int, path: str) -> None:
     """Make a sampler or audio clip channel play another file, keeping its settings."""
     start, end = project.channel_block(channel)
-    if project.channels()[channel]["type"] not in (ev.TYPE_SAMPLER, ev.TYPE_AUDIO):
+    if project.channel_type(channel) not in (ev.TYPE_SAMPLER, ev.TYPE_AUDIO):
         raise FlpError(f"Channel {channel} is no sampler. Use an instrument preset for it")
     event = (ev.SAMPLE_PATH, project.encode(path))
     k = project.find(ev.SAMPLE_PATH, start, end)
