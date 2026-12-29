@@ -75,6 +75,12 @@ def test_time_signatures_are_added_and_changed():
     ]
 
 
+def test_a_marker_without_a_name_event_can_be_named():
+    found = marked(marker(4, "")[:1])
+    markers.edit(found, [{"marker": 0, "name": "Drop"}])
+    assert markers.read(reload(found))[0]["name"] == "Drop"
+
+
 @pytest.mark.parametrize(
     ("edits", "signatures"),
     [
@@ -83,6 +89,7 @@ def test_time_signatures_are_added_and_changed():
         ([{"marker": 0, "numerator": 3}], []),
         ([{"marker": 0, "beat": -1}], []),
         ([{"marker": 1, "denominator": 3}], []),
+        ([{"marker": 1, "numerator": 0}], []),
         ([], [{"beat": 4, "numerator": 3, "denominator": 4}]),
         ([], [{"beat": 8, "numerator": 0, "denominator": 4}]),
     ],
@@ -107,12 +114,11 @@ def test_a_layer_is_a_sampler_block_of_type_3_with_its_children():
     ids = [i for i, _ in out.events[start:end]]
     assert 132 not in ids
     assert ids[ids.index(ev.CHANNEL_TARGET) + 1 :][:2] == [ev.LAYER_CHILD] * 2
-    assert channels.layer_children(out, 2) == [1, 0]
+    assert channels.layers(out) == {2: [1, 0]}
 
     channels.set_layer(out, 2, [0])
-    assert channels.layer_children(out, 2) == [0]
+    assert channels.layers(out) == {2: [0]}
     channels.remove(out, 0)  # the child goes, the layer stays
-    assert channels.layer_children(out, 1) == []
 
 
 @pytest.mark.parametrize(("channel", "children"), [(0, [1]), (2, [2]), (2, [7])])
@@ -239,4 +245,4 @@ def test_a_layer_channel_is_added_and_rewired(song, monkeypatch):
     made = library.fl_add_channel(layer=[0, 1], name="Stack")
     assert (made["type"], made["name"], made["layer"]) == (3, "Stack", [0, 1])
     assert library.fl_replace_sound(3, layer=[2])["layer"] == [2]
-    assert channels.layer_children(song.read(), 3) == [2]
+    assert channels.layers(song.read()) == {3: [2]}

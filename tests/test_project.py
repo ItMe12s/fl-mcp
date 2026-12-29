@@ -422,7 +422,8 @@ def test_close_answers_the_save_question(program, monkeypatch, unsaved, key):
 def test_dialog_text_does_not_repeat_the_title(monkeypatch):
     box = Window(2, 10, app.MESSAGE_CLASS, "Confirm", True)
     monkeypatch.setattr(app, "windows", lambda: [MAIN, box])
-    monkeypatch.setattr(app, "_children", lambda hwnd: [(1, "Confirm"), (2, ""), (3, "Yes")])
+    parts = [(1, "TNewCaption", "Confirm"), (2, "TVectorPanel", ""), (3, "TQuickBtn", "Yes")]
+    monkeypatch.setattr(app, "children", lambda hwnd: parts)
     assert app.open_dialog() == "Confirm: Yes"
 
 

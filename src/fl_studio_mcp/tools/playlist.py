@@ -110,7 +110,8 @@ def fl_set_group(
         channels: Channel indexes to move into the group.
         new_name: Rename the group.
         delete: Remove the group; its channels go to "Unsorted".
-        tracks: Playlist tracks (2-500) to group under the track above the first of them.
+        tracks: Playlist tracks (2-500), each grouped with the track right above it: [3, 4, 5]
+            puts three tracks under track 2.
         grouped: False takes the tracks out of their group.
         arrangement: Arrangement of the tracks (default: the current one).
     """

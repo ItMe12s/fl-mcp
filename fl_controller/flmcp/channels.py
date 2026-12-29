@@ -136,7 +136,8 @@ def set_channel(
     if select is not None:
         channels.selectChannel(channel, int(select), True)
     if show_editor is not None:
-        channels.showEditor(channel, int(show_editor), True)
+        # showEditor does nothing for a channel without a plugin
+        channels.showCSForm(channel, int(show_editor), True)
 
 
 @handler("channels.note")

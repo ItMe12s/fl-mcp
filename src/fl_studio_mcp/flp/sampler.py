@@ -13,6 +13,7 @@ from fl_studio_mcp.flp.project import FlpProject
 
 FX_FLAGS = 70
 CUTOFF, BOOST, FADE_OUT, FADE_IN, RESONANCE = 71, 74, 75, 76, 83
+CUT = 132
 ECHO = 209
 SAMPLER = 215
 ENVELOPE = 218  # one per target, in this order
@@ -106,6 +107,8 @@ FIELDS: dict[str, _Number] = {
     "glide": _Flag(GLIDE, 8, "<B", 1),
     "arp": _Choice(SAMPLER, 40, ARP),
     "arp_octaves": _Number(SAMPLER, 44, low=1, high=10),
+    "cut": _Number(CUT, 0, "<H", high=99),
+    "cut_by": _Number(CUT, 2, "<H", high=99),
     "echo": _Number(ECHO, 0, full=12800),
     "echo_beats": _Number(ECHO, 16, full=ECHO_BEAT, low=1 / 48, high=4),
     "echo_count": _Number(ECHO, 12, low=1, high=10),

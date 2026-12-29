@@ -55,8 +55,8 @@ def fl_get_clips(arrangement: int | None = None) -> dict:
     """List the clips on the playlist, the patterns and the arrangements. Fails while there
     are unsaved changes.
 
-    Also the time markers with their positions, the channel rack's groups and the playlist
-    tracks grouped under the track above.
+    Also the time markers with their positions, the channel rack's groups, the channels
+    each layer channel plays, and the playlist tracks grouped with the track above.
 
     Args:
         arrangement: Arrangement index (default: the current one).
@@ -68,6 +68,7 @@ def fl_get_clips(arrangement: int | None = None) -> dict:
         "clips": playlist.read(project, arrangement),
         "markers": flp_markers.read(project, arrangement),
         "channel_groups": flp_channels.groups(project),
+        "layers": flp_channels.layers(project),
         "grouped_tracks": playlist.grouped_tracks(project, arrangement),
         "patterns": [
             {"pattern": n, "name": name, "length_beats": notes.pattern_beats(project, n)}

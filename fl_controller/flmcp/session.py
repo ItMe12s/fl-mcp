@@ -87,21 +87,7 @@ def save_undo_point(name):
     general.saveUndo(name, UNDO_FLAGS)
 
 
-@handler("session.windows")
-def windows():
-    return {
-        "visible": [name for name, index in WINDOWS.items() if ui.getVisible(index)],
-        "focused": next((name for name, index in WINDOWS.items() if ui.getFocused(index)), None),
-        "caption": ui.getFocusedFormCaption(),
-    }
-
-
 @handler("session.show_window")
-def show_window(window, visible=True, focus=True):
-    index = WINDOWS[window]
-    if visible:
-        ui.showWindow(index)
-        if focus:
-            ui.setFocused(index)
-    else:
-        ui.hideWindow(index)
+def show_window(window):
+    ui.showWindow(WINDOWS[window])
+    ui.setFocused(WINDOWS[window])

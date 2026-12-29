@@ -17,12 +17,14 @@ Positions and lengths are in beats (quarter notes) unless a field says seconds o
 Channel, mixer track, slot and playlist track numbers are the ones FL's own tools report:
 channels from 0, mixer track 0 is the master, slots 0-9, patterns and playlist tracks from 1.
 
-Two kinds of tools:
+Three kinds of tools:
 - Live tools change the running FL at once, and FL's undo covers most of them.
 - Project file tools ("Reloads the project" in their text) save the project, edit the file,
   keep a backup and reopen it, about 2 seconds. That clears FL's undo; fl_restore_backup goes
   back instead. Send everything of one kind in one call. They need a project that has a file:
   fl_new_project, fl_start with a path, or fl_save_project with a path.
+- fl_look, fl_click and fl_press see and operate any window of FL and its plugins, for what no
+  other tool does. They are slower and less exact, so look at the picture after each step.
 
 Judge sound with fl_render and fl_analyze_audio, not by guessing. Each effect slot has its own
 Mix knob (dry/wet), which is not a plugin parameter: check it before judging an effect.

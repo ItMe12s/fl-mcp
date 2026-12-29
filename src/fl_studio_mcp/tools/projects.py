@@ -1,11 +1,10 @@
 """FL Studio itself, its projects and their backups."""
 
-import tempfile
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
-from fl_studio_mcp import app, audio, project
+from fl_studio_mcp import app, project
 from fl_studio_mcp.core import tool
 from fl_studio_mcp.link import close, command, wait_for
 
@@ -24,7 +23,6 @@ def fl_status() -> dict:
     try:
         close()  # a restarted loopMIDI needs a new connection
         out |= {"connected": True, **command("session.state")}
-        out["windows"] = command("session.windows")
         if name:
             # Several files can have this name; saving tells which one is open
             paths = [str(path) for path in project.candidates(name)]
@@ -125,24 +123,6 @@ def fl_restore_backup(backup: str | None = None) -> dict:
 
 
 @tool
-def fl_answer_dialog(answer: str | None = None) -> dict:
-    """Look at the dialog FL Studio waits on, or answer it.
-
-    Args:
-        answer: "enter", "escape", or the underlined letter of a button, as "y" for Yes. Omit
-            to get a picture of the dialog first.
-    """
-    if answer:
-        return {"answered": app.answer_dialog(answer), "dialog": app.open_dialog()}
-    dialog = app.find_dialog(app.windows())
-    if dialog is None:
-        return {"dialog": None}
-    picture = Path(tempfile.mkdtemp(prefix="fl-dialog-")) / "dialog.png"
-    audio.grab_window(dialog.hwnd, picture)
-    return {"dialog": app.open_dialog(), "picture": str(picture)}
-
-
-@tool
 def fl_history(
     action: Literal["undo", "redo", "save_point"], steps: int = 1, name: str = "MCP"
 ) -> dict:
@@ -174,18 +154,3 @@ def fl_history(
                 break
             done += 1
     return {"done": done, "undo": command("session.state")["undo"]}
-
-
-@tool
-def fl_window(
-    window: Literal["mixer", "channel_rack", "playlist", "piano_roll", "browser"],
-    visible: bool = True,
-) -> dict:
-    """Show or hide one of FL's windows, for the person watching. Tools do not need it.
-
-    Args:
-        window: The window.
-        visible: False hides it.
-    """
-    command("session.show_window", window=window, visible=visible)
-    return command("session.windows")

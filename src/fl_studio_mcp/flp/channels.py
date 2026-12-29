@@ -60,9 +60,13 @@ def add_layer(project: FlpProject, children: list[int], name: str | None = None)
     return index
 
 
-def layer_children(project: FlpProject, channel: int) -> list[int]:
-    start, end = project.channel_block(channel)
-    return [number(p) for i, p in project.events[start:end] if i == ev.LAYER_CHILD]
+def layers(project: FlpProject) -> dict[int, list[int]]:
+    """Layer channel to the channels it plays."""
+    return {
+        index: [number(p) for i, p in project.events[slice(*project.channel_block(index))]
+                if i == ev.LAYER_CHILD]
+        for index, channel in project.channels().items() if channel["type"] == ev.TYPE_LAYER
+    }
 
 
 def set_layer(project: FlpProject, channel: int, children: list[int]) -> None:

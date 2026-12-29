@@ -23,7 +23,8 @@ MAIN_CLASS = "TFruityLoopsMainForm"
 # FL's message box, its Save As, its missing files list and the box Windows draws
 MESSAGE_CLASS = "TMsgForm"
 SAVE_AS_CLASS = "TNewProjForm"
-DIALOG_CLASSES = (MESSAGE_CLASS, SAVE_AS_CLASS, "TMissingPluginsForm", "#32770")
+WINDOWS_DIALOG = "#32770"
+DIALOG_CLASSES = (MESSAGE_CLASS, SAVE_AS_CLASS, "TMissingPluginsForm", WINDOWS_DIALOG)
 HAND_OVER_TIMEOUT = 15.0
 CLOSE_TIMEOUT = 30.0
 _WM_CLOSE = 0x0010
@@ -101,21 +102,25 @@ def list_windows(pids: set[int]) -> list[Window]:
         pid = wintypes.DWORD()
         user32.GetWindowThreadProcessId(handle, ctypes.byref(pid))
         if pid.value in pids and user32.IsWindowVisible(handle):
-            cls = ctypes.create_unicode_buffer(256)
             title = ctypes.create_unicode_buffer(1024)
-            user32.GetClassNameW(handle, cls, len(cls))
             user32.GetWindowTextW(handle, title, len(title))
             enabled = bool(user32.IsWindowEnabled(handle))
-            found.append(Window(hwnd, pid.value, cls.value, title.value, enabled))
+            found.append(Window(hwnd, pid.value, class_name(hwnd), title.value, enabled))
         return True
 
     user32.EnumWindows(callback_type(look), 0)
     return found
 
 
-def _children(hwnd: int) -> list[tuple[int, str]]:
-    """A window's child controls with their text. Delphi labels are not among them."""
-    found: list[tuple[int, str]] = []
+def class_name(hwnd: int) -> str:
+    buffer = ctypes.create_unicode_buffer(256)
+    user32.GetClassNameW(wintypes.HWND(hwnd), buffer, len(buffer))
+    return buffer.value
+
+
+def children(hwnd: int) -> list[tuple[int, str, str]]:
+    """Handle, class and text of a window's controls. Delphi labels are not among them."""
+    found: list[tuple[int, str, str]] = []
     callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
     def look(child: int, _: int) -> bool:
@@ -124,7 +129,7 @@ def _children(hwnd: int) -> list[tuple[int, str]]:
         user32.SendMessageTimeoutW(
             wintypes.HWND(child), 0x000D, len(buffer), buffer, 0x2, 500, None
         )
-        found.append((child, buffer.value.strip()))
+        found.append((child, class_name(child), buffer.value.strip()))
         return True
 
     user32.EnumChildWindows(wintypes.HWND(hwnd), callback_type(look), 0)
@@ -159,8 +164,8 @@ def open_dialog() -> str | None:
     if dialog is None:
         return None
     title = dialog.title or dialog.cls
-    text = " / ".join(text for _, text in _children(dialog.hwnd) if text not in ("", title))
-    return f"{title}: {text}" if text else title
+    text = " / ".join(text for _, _, text in children(dialog.hwnd) if text not in ("", title))
+    return f"{title}: {text[:300]}" if text else title  # a file dialog has a lot of it
 
 
 def project_file_name(title: str) -> str | None:
@@ -289,13 +294,28 @@ def _press(hwnd: int, key: str) -> None:
         user32.PostMessageW(wintypes.HWND(hwnd), 0x0102, ord(key), 0)  # WM_CHAR
 
 
-def _gone(hwnd: int, timeout: float = 3.0) -> bool:
+def gone(hwnd: int, timeout: float = 3.0) -> bool:
     deadline = time.monotonic() + timeout
     while user32.IsWindowVisible(wintypes.HWND(hwnd)):
         if time.monotonic() >= deadline:
             return False
         time.sleep(0.1)
     return True
+
+
+def _press_button(hwnd: int, key: str) -> None:
+    """Press a button of a dialog Windows draws, which takes no keys from messages."""
+    if key == "escape":
+        user32.PostMessageW(wintypes.HWND(hwnd), _WM_CLOSE, 0, 0)
+        return
+    buttons = [(child, text) for child, cls, text in children(hwnd) if cls == "Button"]
+    for child, text in buttons:
+        style = user32.GetWindowLongW(wintypes.HWND(child), -16)
+        is_default = style & 0xF == 1 or len(buttons) == 1
+        if is_default if key == "enter" else f"&{key}" in text.lower():
+            user32.PostMessageW(wintypes.HWND(child), 0x00F5, 0, 0)  # BM_CLICK
+            return
+    raise ValueError(f"The dialog has no button for {key!r}: {[text for _, text in buttons]}")
 
 
 def answer_dialog(key: str) -> str:
@@ -305,8 +325,11 @@ def answer_dialog(key: str) -> str:
         raise RuntimeError("FL Studio shows no dialog")
     if key not in ("enter", "escape") and len(key) != 1:
         raise ValueError('The answer must be "enter", "escape" or one letter')
-    _press(dialog.hwnd, key.lower())
-    if not _gone(dialog.hwnd):
+    if dialog.cls == WINDOWS_DIALOG:
+        _press_button(dialog.hwnd, key.lower())
+    else:
+        _press(dialog.hwnd, key.lower())
+    if not gone(dialog.hwnd):
         raise RuntimeError(f"The dialog {dialog.title!r} did not take {key!r}")
     return dialog.title
 
@@ -319,13 +342,13 @@ def name_new_project(name: str) -> None:
             raise RuntimeError("FL Studio did not open its Save As form. Save the project by hand")
         time.sleep(0.2)
     # The name field is the first control in the panel with this caption, its text is selected
-    kids = _children(form.hwnd)
-    panel = next(i for i, (_, text) in enumerate(kids) if text == "Name and location")
+    kids = children(form.hwnd)
+    panel = next(i for i, (_, _, text) in enumerate(kids) if text == "Name and location")
     field = kids[panel + 1][0]
     for character in name:
         _press(field, character)
     _press(field, "enter")
-    if not _gone(form.hwnd, 10):
+    if not gone(form.hwnd, 10):
         raise RuntimeError(f"FL Studio did not accept the project name {name!r}")
 
 

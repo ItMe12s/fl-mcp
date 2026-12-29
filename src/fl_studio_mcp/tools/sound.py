@@ -50,6 +50,8 @@ def fl_set_sound(channel: int, settings: dict) -> dict:
             echo (0-1, 0 is off), echo_beats, echo_count (1-10).
             arp (off, up, down, up_down, up_down_sticky, random), arp_octaves (1-10).
             mono, glide (true or false).
+            cut, cut_by (group 0-99, 0 is none): a note ends the sound of every channel whose
+            cut_by is its cut. An open hat with cut_by 1 is ended by a closed hat with cut 1.
             For samples: reverse, normalize, boost, fade_in, fade_out, sample_cutoff,
             sample_resonance (0-1), stretch (length factor, pitch stays), stretch_pitch_cents
             (-1200 to 1200, length stays).

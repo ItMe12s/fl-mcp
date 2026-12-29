@@ -96,7 +96,7 @@ def fl_set_channel(
 
 @tool
 def fl_play_note(channel: int, midi: int, velocity: float = 0.8, seconds: float = 0.5) -> dict:
-    """Preview a channel's sound. Nothing is recorded.
+    """Play a note on a channel now. It is only recorded while FL records and plays.
 
     Args:
         channel: Channel index.

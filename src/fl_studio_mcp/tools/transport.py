@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Literal
 
+from .. import app
 from ..core import tool
 from ..link import command, wait_for
 
@@ -34,7 +35,9 @@ def fl_transport(
     """Read and control playback. Returns the state now; with no arguments only that.
 
     Args:
-        action: "record" toggles recording. FL may then open a dialog only the user can answer.
+        action: "record" toggles recording. FL may then ask what to record: "dialog" is its
+            title, see it with fl_look and choose with fl_click. While recording and playing,
+            fl_play_note is recorded.
         mode: Play the whole song or the current pattern.
         position_beats: Move the playhead, in beats from the start.
         speed: Playback speed factor, 0.25 to 4. Not reported back.
@@ -88,6 +91,8 @@ def fl_transport(
             )
 
         state = wait_for(_state, done)
+        if action == "record":
+            state["dialog"] = app.open_dialog()
     return state or _state()
 
 

@@ -115,7 +115,7 @@ def _raise_if_dialog(since: float | None) -> float | None:
         return None
     since = since or time.monotonic()
     if time.monotonic() - since >= DIALOG_GRACE:
-        raise RuntimeError(f"FL Studio is waiting on a dialog, answer it in FL: {dialog}")
+        raise RuntimeError(f"FL Studio waits on a dialog, see fl_answer_dialog: {dialog}")
     return since
 
 

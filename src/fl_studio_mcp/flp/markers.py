@@ -105,8 +105,10 @@ def _changed(project: FlpProject, events: list[Event], change: dict) -> list[Eve
     if change.get("numerator") is not None or change.get("denominator") is not None:
         if old["type"] != "time_signature":
             raise FlpError(f"Marker {change['marker']} is no time signature change")
-        top = change.get("numerator") or old["numerator"]
-        bottom = change.get("denominator") or old["denominator"]
+        top, bottom = (
+            old[key] if change.get(key) is None else change[key]
+            for key in ("numerator", "denominator")
+        )
         _check_signature(top, bottom)
         new[ev.MARKER_NUMERATOR] = bytes([top])
         new[ev.MARKER_DENOMINATOR] = bytes([bottom])
@@ -115,7 +117,8 @@ def _changed(project: FlpProject, events: list[Event], change: dict) -> list[Eve
             name = f"{top}/{bottom}"
     if name is not None:
         new[ev.MARKER_NAME] = project.encode(name)
-    return [(i, new.get(i, payload)) for i, payload in events]
+    # A marker without a name may lack that event, which comes last
+    return [(i, new.pop(i, payload)) for i, payload in events] + list(new.items())
 
 
 def edit(project: FlpProject, edits: list[dict], signatures: list[dict] = (),

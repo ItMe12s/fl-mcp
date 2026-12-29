@@ -58,6 +58,12 @@ def _ffmpeg(args: list, data: bytes | None = None) -> subprocess.CompletedProces
     return _run("ffmpeg", ["-hide_banner", "-nostats", "-y", *map(str, args)], data)
 
 
+def make_png(pixels: bytes, width: int, height: int, filters: str) -> bytes:
+    """A PNG of raw pixels, four bytes each with blue first."""
+    return _ffmpeg(["-f", "rawvideo", "-pix_fmt", "bgr0", "-s", f"{width}x{height}", "-i", "-",
+                    "-vf", filters, "-f", "image2pipe", "-c:v", "png", "-"], pixels).stdout
+
+
 def probe(path: str | Path) -> tuple[int, int]:
     """Sample rate and channel count of the first audio stream."""
     path = Path(path).resolve()
@@ -79,11 +85,6 @@ def seconds(path: str | Path) -> float:
     probe(path)
     args = ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0"]
     return float(_run("ffprobe", [*args, str(Path(path).resolve())]).stdout)
-
-
-def grab_window(hwnd: int, out_png: Path) -> None:
-    """Take a picture of a window, which must not be covered."""
-    _ffmpeg(["-v", "error", "-f", "gdigrab", "-i", f"hwnd={hwnd}", "-frames:v", "1", out_png])
 
 
 def _decode(path: str | Path, rate: int | None = None, channels: int | None = None):

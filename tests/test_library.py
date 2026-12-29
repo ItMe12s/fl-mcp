@@ -71,6 +71,9 @@ def test_effects_resolve_to_a_plugin_or_a_preset(installed):
     assert names(library.find_presets("large")) == []
     assert library.resolve_effect("fruity reeverb 2").name == "Fruity Reeverb 2_x64.fst"
     assert library.resolve_effect("slap") == mine
+    # The whole name decides, though "Slap Back" has it too
+    mine.with_name("Slap Back.fst").write_bytes(b"x")
+    assert library.resolve_effect("Fruity Delay 3/Slap") == mine
     assert library.resolve_effect("delay default").parent.name == "Fruity Delay 3"
     assert library.resolve_effect(str(mine)) == mine
     with pytest.raises(ValueError, match="Fruity Delay 3/Default"):
@@ -118,8 +121,8 @@ def test_an_instrument_is_resolved_by_name(installed, asked, file):
     ("asked", "message"),
     [
         ("warm", "Warm Bass"),
-        ("nothing like it", "nothing similar"),
-        ("Reeverb", "nothing similar"),  # an effect is no instrument
+        ("nothing like it", "No installed instrument"),
+        ("Reeverb", "No installed instrument"),  # an effect is no instrument
         ("gone.fst", "No such preset"),
     ],
 )

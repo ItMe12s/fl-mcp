@@ -101,7 +101,7 @@ def fl(monkeypatch):
             "setTargetFxTrack": put("fx"),
             "getChannelPitch": pitch,
             "setChannelPitch": set_pitch,
-            "showEditor": lambda *a: rack.writes.append("editor"),
+            "showCSForm": lambda *a: rack.writes.append("editor"),
             "midiNoteOn": lambda *a: rack.notes.append(a),
             "getGridBit": lambda i, step, _g: (i, step) in rack.bits,
             "setGridBit": set_bit,

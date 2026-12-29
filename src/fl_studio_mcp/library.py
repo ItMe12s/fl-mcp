@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import re
 import winreg
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -13,6 +13,7 @@ from fl_studio_mcp import app
 from fl_studio_mcp.link import settings_dir
 
 AUDIO_TYPES = (".wav", ".mp3", ".ogg", ".flac")
+PRESET_FOLDERS = {"instrument": {"generators", "channel presets"}, "effect": {"effects"}}
 
 
 @dataclass(frozen=True)
@@ -118,43 +119,41 @@ def find_samples(query: str = "", folder: str | None = None) -> list[Item]:
     return _pick(items(), query)
 
 
-def resolve_instrument(name: str) -> Path:
-    """The .fst for a preset file, an instrument's name or a preset's name."""
+def _resolve(name: str, kind: str, presets: Callable[[str], list[Item]]) -> Path:
+    """The .fst for a preset file, a plugin's name or a preset's name or "folder/name"."""
+    other = "effect" if kind == "instrument" else "instrument"
     if name.lower().endswith(".fst"):
         path = Path(name).resolve()
         if not path.is_file():
             raise ValueError(f"No such preset: {path}")
-        # An effect preset would land in a mixer slot instead
-        if any(part.lower() == "effects" for part in path.parts):
-            raise ValueError("That is an effect preset. Use fl_load_effect for effects.")
+        # FL would load it where such plugins belong, not where it was asked for
+        if PRESET_FOLDERS[other] & {part.lower() for part in path.parts}:
+            tool = "fl_add_channel" if other == "instrument" else "fl_load_effect"
+            raise ValueError(f"That is an {other} preset. Use {tool} for {other}s.")
         return path
-    found = find_plugins(name, "instrument") + find_presets(name)
-    exact = [item for item in found if item.name.lower() == name.lower().strip()]
-    if not exact and len(found) != 1:
-        names = ", ".join(item.name for item in found[:8]) or "nothing similar"
-        raise ValueError(f"No instrument or preset is exactly {name!r}. Found: {names}")
-    return (exact or found)[0].path
+    wanted = name.lower().strip()
+    plugins = find_plugins(name, kind)
+    found = plugins + presets(name)
+    if not found:
+        raise ValueError(f"No installed {kind} or {kind} preset matches {name!r}")
+    # Many plugins have a preset of the same name, so a plugin's own name wins
+    for item in plugins:
+        if item.name.lower() == wanted:
+            return item.path
+    choice = (
+        [item for item in found if f"{item.folder}/{item.name}".lower() == wanted][:1]
+        or [item for item in found if item.name.lower() == wanted]
+        or found
+    )
+    if len(choice) > 1:
+        names = ", ".join(f"{item.folder}/{item.name}" for item in choice[:15])
+        raise ValueError(f"{name!r} matches several, use one of: {names}")
+    return choice[0].path
+
+
+def resolve_instrument(name: str) -> Path:
+    return _resolve(name, "instrument", find_presets)
 
 
 def resolve_effect(name: str) -> Path:
-    """The .fst for a preset file, an effect's name or an effect preset's name."""
-    if name.lower().endswith(".fst"):
-        path = Path(name).resolve()
-        if not path.is_file():
-            raise ValueError(f"No such preset: {path}")
-        parts = {part.lower() for part in path.parts}
-        if parts & {"generators", "channel presets"}:
-            raise ValueError("That is an instrument preset. Use fl_add_channel for instruments.")
-        return path
-    plugins = find_plugins(name, "effect")
-    found = plugins + find_effect_presets(name)
-    wanted = name.lower().strip()
-    exact = [item for item in found if item.name.lower() == wanted]
-    if not found:
-        raise ValueError(f"No installed effect or effect preset matches {name!r}")
-    # Many effects have a preset of the same name, so only a plugin's own name wins outright
-    choice = exact or found
-    if len(choice) > 1 and not (exact and exact[0] in plugins):
-        names = ", ".join(f"{item.folder}/{item.name}" for item in choice[:15])
-        raise ValueError(f"{name!r} matches several, add the effect's name or use one of: {names}")
-    return choice[0].path
+    return _resolve(name, "effect", find_effect_presets)

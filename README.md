@@ -1,12 +1,14 @@
 # FL Studio MCP
 
-An MCP server that lets an AI make music and sound effects in FL Studio on Windows, without touching
-the mouse or keyboard: build a project, write notes, design sounds, arrange, mix, automate, render,
-and measure the result.
+An MCP server that lets an AI make music and sound effects in FL Studio on Windows: build a project,
+write notes, design sounds, arrange, mix, automate, render, and measure the result. FL can stay behind
+other windows meanwhile.
 
-- **60 tools**, each returning what FL reports afterwards, not what was asked for.
+- **64 tools**, each returning what FL reports afterwards, not what was asked for.
 - **Works by ear**: renders the mix, stems or single patterns, then reports loudness, true peak,
   spectrum, phone speaker loudness and sync point.
+- **Reaches every window**: sees and operates FL's own windows, menus and plugins, for what has no tool:
+  samples on FPC pads, Edison, Slicex, Patcher, plugin preset menus.
 - **Finishes files**: exports to a loudness target, cuts click free loops, packs one-shots for games.
 - **Safe**: project file edits keep a backup, and nothing discards unsaved work unless told to.
 
@@ -57,6 +59,10 @@ Those tools save the project, edit its file, keep a copy in a `Backup` folder ne
 and reopen it. That takes about 2 seconds and clears FL's undo history; `fl_restore_backup` goes back
 instead. Their descriptions say "Reloads the project".
 
+For the rest, `fl_look` returns a picture of one window, and `fl_click` and `fl_press` send clicks and
+keys to it. FL needs no focus for that. A click or drag uses your mouse pointer for up to a second or
+so and puts it back: moving the mouse just then can spoil the action.
+
 ## Limits
 
 - Rendering needs FL closed: `fl_render` with `close_fl=true` closes it and opens the project again.
@@ -64,9 +70,10 @@ instead. Their descriptions say "Reloads the project".
   to 48 kHz.
 - FL's envelopes and filter work on samplers, audio clips and the classic generators (3x Osc, Fruity
   DX10, Slicer, Granulizer). Other plugins have their own, see `fl_set_plugin`.
-- A plugin's window beyond its automatable parameters, such as Slicex markers or Patcher wiring,
-  cannot be reached.
-- While FL shows a dialog it answers nothing else: `fl_answer_dialog` shows and answers it.
+- The window tools go by what the AI sees in a picture. They are slower and less exact than the others,
+  and small or crowded controls can take a second try. A minimized FL is brought back first.
+- While FL shows a dialog, answer that first: `fl_look` shows it, `fl_answer_dialog` or `fl_click`
+  answers it.
 - Only open projects you trust. FL Studio before 2026.2 can run code hidden in a project file
   ([Image-Line's notice](https://support.image-line.com/action/knowledgebase?ans=1020)).
 
@@ -82,16 +89,14 @@ instead. Their descriptions say "Reloads the project".
 | `fl_new_project` | Create a project file and open it. |
 | `fl_save_project` | Save the open project. |
 | `fl_restore_backup` | List the open project's backups, or go back to one. |
-| `fl_answer_dialog` | Look at the dialog FL Studio waits on, or answer it. |
 | `fl_history` | Undo, redo, or save a named undo point before a series of live changes. |
-| `fl_window` | Show or hide one of FL's windows, for the person watching. |
 
 ### Finding and adding sounds
 
 | Tool | What it does |
 |---|---|
-| `fl_find` | Search what is installed: instruments, effects, instrument presets, audio samples. |
-| `fl_add_channel` | Add a channel: an instrument, a sample, or a copy of another channel. |
+| `fl_find` | Search what is installed: instruments, effects, their presets, audio samples. |
+| `fl_add_channel` | Add a channel: an instrument, a sample, a copy of another channel, or a layer. |
 | `fl_replace_sound` | Give a channel another sound. |
 
 ### Transport
@@ -105,9 +110,9 @@ instead. Their descriptions say "Reloads the project".
 
 | Tool | What it does |
 |---|---|
-| `fl_get_channels` | Channel rack channels. |
+| `fl_get_channels` | Channel rack channels. volume 0-1, pan -1 to 1. |
 | `fl_set_channel` | Change a channel. |
-| `fl_play_note` | Preview a channel's sound. |
+| `fl_play_note` | Play a note on a channel now. |
 | `fl_get_steps` | The current pattern's step sequencer row of a channel. |
 | `fl_set_steps` | Write a channel's step row in the current pattern, replacing it. |
 | `fl_quantize` | Snap a channel's notes in the current pattern to the grid. |
@@ -178,6 +183,8 @@ instead. Their descriptions say "Reloads the project".
 |---|---|
 | `fl_get_playlist` | Time markers in order (FL does not tell their positions), the track count, and the tracks that were named, colored, muted or soloed. |
 | `fl_set_playlist_track` | Change a playlist track. |
+| `fl_edit_markers` | Rename, move or delete time markers, and add or change time signatures. |
+| `fl_set_group` | Group channels in the channel rack, or group playlist tracks. |
 | `fl_add_markers` | Add time markers, for song sections or video cues. |
 | `fl_go_to_marker` | Move the playhead to a time marker, in song mode. |
 | `fl_select_time` | Select a time range in the playlist, which song mode loops. |
@@ -196,6 +203,15 @@ instead. Their descriptions say "Reloads the project".
 | `fl_export_audio` | Make a finished file from a render: trim, fade, set the level, convert, measure again. |
 | `fl_make_loop` | Cut a sample exact, click free loop out of an audio file. |
 | `fl_pack_sounds` | Pack takes of one-shot sounds into one file for a game, with a JSON map beside it. |
+
+### FL's windows
+
+| Tool | What it does |
+|---|---|
+| `fl_look` | Get a picture of one of FL Studio's windows, opening it if needed. |
+| `fl_click` | Click, drag or turn the wheel in a window. |
+| `fl_press` | Press keys or type text in FL Studio. |
+| `fl_answer_dialog` | Answer the dialog FL Studio waits on, see it with fl_look. |
 
 ## Development
 
