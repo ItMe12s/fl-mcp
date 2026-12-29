@@ -63,6 +63,8 @@ Python 3.12, FL Studio 2024 or later, tested with 26.2.3 only.
   No code for later.
   Line length 100 in code, one sentence per line in docs.
 - Findings about FL's file format are proven by rendering a changed project and measuring it, not by reading values back.
+  Compare what you write with what FL writes for the same thing: FLEX loads a preset by name, but only its own preset step sets the knobs.
+  Render twice before you blame an edit: two renders of one file can differ in their first seconds.
   README.md lists every tool.
 - `uv run ruff format --check .`, `uv run ruff check .` and `uv run pytest -q` must pass.
   Changes to `fl_controller/` reach FL after `install.ps1` and a restart of FL.

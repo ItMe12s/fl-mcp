@@ -12,6 +12,7 @@ from fl_mcp.live import app, library
 from fl_mcp.live.link import command, wait_for
 from fl_mcp.live.project import edit_open_project
 from fl_mcp.tools.sounds.channels import listed
+from fl_mcp.tools.sounds.plugins import fl_step_preset
 
 LOAD_TIMEOUT = 30.0
 
@@ -105,6 +106,24 @@ def _describe(channel: int) -> dict:
     return command("channels.list", channel=channel)
 
 
+def _load(found: Path) -> int:
+    """Add a channel for a resolved instrument. A FLEX preset has no file FL could load, so
+    plain FLEX is added and told the preset's name."""
+    if found.parent.suffix.lower() not in library.FLEX_PACKS:
+        return _add(found)
+    app.require_stopped()  # the edit reloads: refuse before FLEX is added
+    index = _add(library.resolve_instrument("FLEX"))
+    edit_open_project(lambda p: channels.set_flex_preset(p, index, found.parent.stem, found.name))
+    # From the name FLEX loads the sound but keeps its filter, delay and reverb knobs as they
+    # were. Stepping to a preset sets those too
+    for steps in (1, -1):
+        now = fl_step_preset(f"channel:{index}", steps)["preset"]
+    if now != found.name:
+        raise RuntimeError(f"FLEX loaded {now!r} instead of {found.name!r} on channel {index}")
+    command("channels.set", channel=index, name=found.name)  # as a loaded .fst does
+    return index
+
+
 @tool
 def fl_add_channel(
     instrument: str | None = None,
@@ -117,11 +136,12 @@ def fl_add_channel(
 ) -> dict:
     """Add a channel: an instrument, a sample, a copy of another channel, or a layer.
 
-    Cloning copies every setting but no notes. Cloning or layering reloads the project.
+    Cloning copies every setting but no notes. Cloning, layering or loading a FLEX preset
+    reloads the project.
 
     Args:
         instrument: Instrument name, preset name or .fst path, see fl_find.
-        sample: Audio file for a new sampler channel (.wav, .mp3, .ogg, .flac).
+        sample: Audio file for a new sampler channel (.wav, .mp3, .ogg, .flac, .wv).
         clone: Channel to copy.
         name: Name of the new channel.
         mixer_track: Mixer track to route it to.
@@ -139,7 +159,7 @@ def fl_add_channel(
         file = _sample(sample)
         index = _add_sample(file, name or file.stem)
     else:
-        index = _add(library.resolve_instrument(instrument))
+        index = _load(library.resolve_instrument(instrument))
     changes = {
         "name": name if instrument or sample else None,
         "mixer_track": mixer_track,
@@ -193,7 +213,7 @@ def fl_replace_sound(
     # Refuse before anything is loaded
     if _describe(channel)["type"] in ("audio", "automation"):
         raise ValueError(f"Channel {channel} is a clip and plays no notes")
-    source = _add(preset)
+    source = _load(preset)
     if source <= channel:  # FL put the new one in front
         channel += 1
 

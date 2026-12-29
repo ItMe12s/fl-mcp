@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
+import itertools
 import os
 import re
+import struct
 import winreg
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -12,7 +15,8 @@ from pathlib import Path
 from fl_mcp.live import app
 from fl_mcp.live.link import settings_dir
 
-AUDIO_TYPES = (".wav", ".mp3", ".ogg", ".flac")
+AUDIO_TYPES = (".wav", ".mp3", ".ogg", ".flac", ".wv")
+FLEX_PACKS = (".flexpack", ".flex2pack")
 PRESET_FOLDERS = {"instrument": {"generators", "channel presets"}, "effect": {"effects"}}
 
 
@@ -85,25 +89,37 @@ def find_plugins(query: str = "", kind: str | None = None) -> list[Item]:
     return _pick(items(), query)
 
 
-def _presets(query: str, *folders: str) -> list[Item]:
+def _flex() -> Iterator[Item]:
+    """FLEX's presets. The path of one is its pack's file and below that the preset's name."""
+    for home in (patches_dir() / "Packs", settings_dir().parent.parent):
+        for pack in sorted((home / "FLEX" / "Packs").glob("*.flex*pack")):
+            # Only the index at its start: packs are hundreds of MB. One that is still
+            # downloading gives what its index has so far
+            with contextlib.suppress(struct.error), pack.open("rb") as file:
+                _version, entries = struct.unpack(">II", file.read(8))
+                for _ in range(entries):
+                    name = file.read(*struct.unpack(">I", file.read(4))).decode("ascii", "replace")
+                    file.read(16)  # offset and size
+                    if found := re.fullmatch(r"(.+)\.flex2?preset\0", name):
+                        yield Item(found[1], f"FLEX/{pack.stem}", pack / found[1])
+
+
+def _files(*folders: str) -> Iterator[Item]:
     """The .fst files below these folders of FL's and the user's presets."""
-
-    def items() -> Iterator[Item]:
-        for root in (presets_dir(), patches_dir()):
-            for base in (root / folder for folder in folders):
-                yield from (Item(*found) for found in _fst(base))
-
-    return _pick(items(), query)
+    for root in (presets_dir(), patches_dir()):
+        for folder in folders:
+            yield from (Item(*found) for found in _fst(root / folder))
 
 
 def find_presets(query: str = "") -> list[Item]:
     """Presets of instruments and channels."""
-    return _presets(query, "Channel presets", "Plugin presets/Generators")
+    files = _files("Channel presets", "Plugin presets/Generators")
+    return _pick(itertools.chain(_flex(), files), query)
 
 
 def find_effect_presets(query: str = "") -> list[Item]:
     """Presets of effects, filed by the effect's name."""
-    return _presets(query, "Plugin presets/Effects")
+    return _pick(_files("Plugin presets/Effects"), query)
 
 
 def _browser_folders() -> Iterator[Path]:
@@ -139,7 +155,10 @@ def find_samples(query: str = "", folder: str | None = None) -> list[Item]:
 
 
 def _resolve(name: str, kind: str, presets: Callable[[str], list[Item]]) -> Path:
-    """The .fst for a preset file, a plugin's name or a preset's name or "folder/name"."""
+    """The .fst for a preset file, a plugin's name or a preset's name or "folder/name".
+
+    For a FLEX preset the path is the one _flex gives it.
+    """
     other = "effect" if kind == "instrument" else "instrument"
     if name.lower().endswith(".fst"):
         path = Path(name).resolve()

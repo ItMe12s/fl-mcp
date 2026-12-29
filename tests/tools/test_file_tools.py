@@ -209,7 +209,7 @@ def test_control_ids(args, rec_id):
         ("plugin", None, 1, None, 0, None),
         ("plugin", 0, None, None, None, None),
         ("eq_gain", None, 1, None, None, 3),
-        ("volume", None, 127, None, None, None),
+        ("volume", None, 501, None, None, None),
     ],
 )
 def test_controls_that_do_not_exist_are_refused(args):
@@ -347,6 +347,47 @@ def test_replace_sound_with_a_sample_or_an_instrument(song, rack, monkeypatch, t
     assert song.read().channel_count == 2
 
 
+@pytest.mark.parametrize("replace", [False, True])
+def test_a_flex_preset_is_named_in_the_new_channels_state(
+    song, rack, monkeypatch, tmp_path, replace
+):
+    def add(preset):
+        assert preset == tmp_path / "FLEX.fst"
+
+        def new(project):
+            state = (library.channels.ev.PLUGIN_STATE, bytes([1]) * 2707)
+            index = library.channels.clone(project, 0, "FLEX")
+            project.events.insert(project.channel_block(index)[1], state)
+            return index
+
+        return song.edit(new)
+
+    preset = tmp_path / "Essential Strings.flexpack" / "Violins Sustain"
+    resolve = {"x": preset, "FLEX": tmp_path / "FLEX.fst"}.__getitem__
+    monkeypatch.setattr(library.library, "resolve_instrument", resolve)
+    monkeypatch.setattr(library, "_add", add)
+    monkeypatch.setattr(library.app, "require_stopped", lambda: None)
+    stepped = []
+
+    def step(target, steps):
+        stepped.append(steps)
+        return {"preset": "Violins Sustain" if sum(stepped) == 0 else "Another"}
+
+    monkeypatch.setattr(library, "fl_step_preset", step)
+    if replace:
+        channel = library.fl_replace_sound(1, instrument="x")["index"]
+    else:
+        channel = library.fl_add_channel(instrument="x")["index"]
+    assert stepped == [1, -1]
+    assert ("channels.set", "Violins Sustain") in [(a, p.get("name")) for a, p in rack]
+    project = song.read()
+    block = dict(project.events[slice(*project.channel_block(channel))])
+    state = block[library.channels.ev.PLUGIN_STATE]
+    assert len(state) == 2707 and state[:16] == bytes([1]) * 16 and state[2066:] == bytes([1]) * 641
+    assert state[16:1041] == b"Essential Strings".ljust(1025, b"\0")
+    assert state[1041:2066] == b"Violins Sustain".ljust(1025, b"\0")
+
+
 def test_found_names_are_what_loading_takes(monkeypatch, tmp_path):
     presets = tmp_path / "presets"
     database = presets / "Plugin database" / "Installed" / "Generators" / "Fruity"
@@ -363,6 +404,7 @@ def test_found_names_are_what_loading_takes(monkeypatch, tmp_path):
             (folder / f"{name}.fst").write_bytes(b"x")
     monkeypatch.setattr(library.library, "presets_dir", lambda: presets)
     monkeypatch.setattr(library.library, "patches_dir", lambda: tmp_path / "patches")
+    monkeypatch.setenv("FL_MCP_SETTINGS_DIR", str(tmp_path / "user" / "Settings"))
 
     assert library.fl_find("instrument")["items"] == ["Sytrus"]
     found = library.fl_find("preset")["items"]

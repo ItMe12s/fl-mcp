@@ -1,5 +1,6 @@
 """Finding installed plugins, presets and samples, in folders made up here."""
 
+import struct
 from contextlib import nullcontext
 
 import pytest
@@ -34,6 +35,7 @@ def installed(monkeypatch, tmp_path):
         "user/FL Studio/Presets/Plugin presets/Generators/Sytrus/Warm Pad.fst",
         "program/Data/Patches/Packs/Drums/Kicks/Kick 1.wav",
         "program/Data/Patches/Packs/Drums/Snare.OGG",
+        "program/Data/Patches/Packs/Drums/Tom.wv",
         "program/Data/Patches/Packs/Drums/notes.txt",
     )
     return tmp_path
@@ -41,6 +43,16 @@ def installed(monkeypatch, tmp_path):
 
 def names(items) -> list[str]:
     return [item.name for item in items]
+
+
+def flex_pack(path, *entries):
+    """A FLEX pack with these entries in its index and nothing behind it."""
+    data = bytes.fromhex("00000002") + struct.pack(">I", len(entries))
+    for entry in entries:
+        name = entry.encode() + b"\0"
+        data += struct.pack(">I", len(name)) + name + bytes(16)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
 
 
 def test_each_plugin_is_listed_once_without_its_bit_mark(installed):
@@ -55,6 +67,23 @@ def test_presets_are_found_by_name_and_folder(installed):
     assert names(library.find_presets("warm")) == ["Warm Bass", "Warm Pad"]
     assert names(library.find_presets("SYTRUS warm")) == ["Warm Pad"]
     assert names(library.find_presets("warm pad")) == ["Warm Pad"]
+
+
+def test_flex_presets_come_from_the_index_of_their_packs(installed):
+    own = installed / "program/Data/Patches/Packs/FLEX/Packs/Essential Strings.flexpack"
+    flex_pack(own, "Violins Sustain.flexpreset", "Violins Sustain.wav", "Warm Pad.flexpreset")
+    users = installed / "user/FLEX/Packs"
+    flex_pack(users / "Core Bass.flex2pack", "BAS Deep.flex2preset", "samples.index")
+    (users / "Half.flexpack").write_bytes(b"\0\0\0\2\0")
+
+    [found] = library.find_presets("violins sustain")
+    assert (found.folder, found.name) == ("FLEX/Essential Strings", "Violins Sustain")
+    assert library.resolve_instrument("FLEX/Essential Strings/Violins Sustain") == own / found.name
+    assert library.resolve_instrument("bas deep").parent.name == "Core Bass.flex2pack"
+    # A file preset of the same name stays loadable as before
+    with pytest.raises(ValueError, match="FLEX/Essential Strings/Warm Pad, Sytrus/Warm Pad"):
+        library.resolve_instrument("warm pad")
+    assert library.resolve_instrument("Sytrus/Warm Pad").name == "Warm Pad.fst"
 
 
 def test_effects_resolve_to_a_plugin_or_a_preset(installed):
@@ -86,7 +115,7 @@ def test_effects_resolve_to_a_plugin_or_a_preset(installed):
 
 
 def test_samples_of_the_packs_or_below_one_folder(installed):
-    assert names(library.find_samples()) == ["Kick 1.wav", "Snare.OGG"]
+    assert names(library.find_samples()) == ["Kick 1.wav", "Snare.OGG", "Tom.wv"]
     assert names(library.find_samples("kicks drums")) == ["Kick 1.wav"]
     drums = installed / "program/Data/Patches/Packs/Drums/Kicks"
     assert names(library.find_samples(folder=str(drums))) == ["Kick 1.wav"]

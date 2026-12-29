@@ -200,6 +200,18 @@ def set_sample(project: FlpProject, channel: int, path: str) -> None:
         project.events[k] = event
 
 
+def set_flex_preset(project: FlpProject, channel: int, pack: str, preset: str) -> None:
+    """Make a FLEX channel play another preset. Its state names both in NUL padded fields."""
+    start, end = project.channel_block(channel)
+    k = project.find(ev.PLUGIN_STATE, start, end)
+    if k is None or len(project.events[k][1]) < 2066:
+        raise FlpError(f"Channel {channel} has no FLEX state")
+    state = bytearray(project.events[k][1])
+    for at, name in ((16, pack), (1041, preset)):
+        state[at : at + 1025] = name.encode("ascii", "replace")[:1024].ljust(1025, b"\0")
+    project.events[k] = (ev.PLUGIN_STATE, bytes(state))
+
+
 def take_sound(project: FlpProject, channel: int, source: int) -> None:
     """Give a channel the sound of another one, and remove that other channel."""
     start, end = project.channel_block(source)
