@@ -285,6 +285,43 @@ def hand_over(path: str | Path) -> None:
         ) from None
 
 
+def _start_from_desktop(args: list[str]) -> int:
+    """Start a program as a child of the Windows desktop. Returns the process id.
+
+    A child joins its parent's job, and the MCP SDK for Python ends the server's job with the
+    client: FL would be killed, unsaved work included. CREATE_BREAKAWAY_FROM_JOB does not help,
+    in nested jobs it succeeds but the child stays in the job.
+    """
+    user32.GetShellWindow.restype = wintypes.HWND
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    pid = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(wintypes.HWND(user32.GetShellWindow()), ctypes.byref(pid))
+    desktop = wintypes.HANDLE(kernel32.OpenProcess(0x0080, False, pid))  # PROCESS_CREATE_PROCESS
+    if not desktop:
+        raise RuntimeError("FL Studio would close together with this AI app. Start it yourself.")
+    size = ctypes.c_size_t(256)  # more than one attribute needs
+    attributes = ctypes.create_string_buffer(size.value)
+    startup = (ctypes.c_size_t * 14)()  # STARTUPINFOEXW: its size first, the attributes last
+    startup[0], startup[13] = ctypes.sizeof(startup), ctypes.addressof(attributes)
+    info = (ctypes.c_size_t * 3)()  # PROCESS_INFORMATION: two handles, then two 32 bit ids
+    parent = ctypes.c_size_t(0x00020000)  # PROC_THREAD_ATTRIBUTE_PARENT_PROCESS
+    line = ctypes.create_unicode_buffer(subprocess.list2cmdline(args))
+    flags = 0x00080000 | subprocess.DETACHED_PROCESS  # EXTENDED_STARTUPINFO_PRESENT
+    started = (
+        kernel32.InitializeProcThreadAttributeList(attributes, 1, 0, ctypes.byref(size))
+        and kernel32.UpdateProcThreadAttribute(
+            attributes, 0, parent, ctypes.byref(desktop), ctypes.c_size_t(8), None, None
+        )
+        and kernel32.CreateProcessW(None, line, None, None, False, flags, None, None, startup, info)
+    )
+    error = None if started else ctypes.WinError()
+    for handle in (desktop.value, *info[:2]):
+        kernel32.CloseHandle(wintypes.HANDLE(handle))
+    if error:
+        raise error
+    return info[2] & 0xFFFFFFFF
+
+
 def start_fl(project: str | Path | None = None) -> int:
     """Start FL detached from this server, so it outlives it. Returns the process id."""
     if fl_processes():
@@ -292,13 +329,7 @@ def start_fl(project: str | Path | None = None) -> int:
     args = [str(find_fl_exe())]
     if project is not None:
         args.append(str(Path(project).resolve()))
-    flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
-    streams = dict.fromkeys(("stdin", "stdout", "stderr"), subprocess.DEVNULL)
-    try:
-        flags_with_breakaway = flags | subprocess.CREATE_BREAKAWAY_FROM_JOB
-        return subprocess.Popen(args, creationflags=flags_with_breakaway, **streams).pid
-    except OSError:  # the job this server is in does not allow breaking away
-        return subprocess.Popen(args, creationflags=flags, **streams).pid
+    return _start_from_desktop(args)
 
 
 def _press(hwnd: int, key: str) -> None:
