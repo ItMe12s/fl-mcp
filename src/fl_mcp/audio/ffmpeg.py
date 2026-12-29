@@ -37,33 +37,38 @@ def make_png(pixels: bytes, width: int, height: int, filters: str) -> bytes:
                     "-vf", filters, "-f", "image2pipe", "-c:v", "png", "-"], pixels).stdout
 
 
-def probe(path: str | Path) -> tuple[int, int]:
-    """Sample rate and channel count of the first audio stream."""
+def _probe(path: str | Path) -> tuple[int, int, str]:
+    """Sample rate and channel count of the first audio stream, and the file's length."""
     path = Path(path).resolve()
     if not path.is_file():
         raise ValueError(f"No such file: {path}")
     out = _run(
         "ffprobe",
-        ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate,channels"]
+        ["-v", "error", "-select_streams", "a:0"]
+        + ["-show_entries", "stream=sample_rate,channels:format=duration"]
         + ["-of", "json", str(path)],
     ).stdout
-    streams = json.loads(out).get("streams")
-    if not streams:
+    found = json.loads(out)
+    if not found.get("streams"):
         raise ValueError(f"{path.name} holds no audio")
-    return int(streams[0]["sample_rate"]), int(streams[0]["channels"])
+    stream = found["streams"][0]
+    return int(stream["sample_rate"]), int(stream["channels"]), found["format"].get("duration")
+
+
+def probe(path: str | Path) -> tuple[int, int]:
+    """Sample rate and channel count of the first audio stream."""
+    return _probe(path)[:2]
 
 
 def seconds(path: str | Path) -> float:
     """Length of an audio file."""
-    probe(path)
-    args = ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0"]
-    return float(_run("ffprobe", [*args, str(Path(path).resolve())]).stdout)
+    return float(_probe(path)[2])
 
 
 def _decode(path: str | Path, rate: int | None = None, channels: int | None = None):
-    """Interleaved float samples, sample rate and channel count."""
+    """Interleaved float samples, sample rate and channel count, stereo at most unless asked."""
     native_rate, native_channels = probe(path)
-    rate, channels = rate or native_rate, channels or native_channels
+    rate, channels = rate or native_rate, channels or min(native_channels, 2)
     filters = [f"aresample={rate}"]
     # ffmpeg's own upmix of mono would drop it by 3 dB
     if channels != native_channels and native_channels == 1:

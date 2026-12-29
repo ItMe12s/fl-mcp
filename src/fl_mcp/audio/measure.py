@@ -4,6 +4,7 @@ import math
 import os
 import re
 from array import array
+from concurrent.futures import ThreadPoolExecutor
 from itertools import accumulate
 from pathlib import Path
 
@@ -18,6 +19,7 @@ BANDS = {
     "presence": (2000, 6000),
     "air": (6000, 20000),
 }
+WINDOW = "apad=whole_dur=0.4,"  # lets the meter read sounds shorter than its window
 
 
 def _ebur128(log: str, name: str) -> dict:
@@ -47,11 +49,10 @@ def _ebur128(log: str, name: str) -> dict:
 
 
 def _meter(source: list, data: bytes | None = None) -> dict:
-    """The loudness meter alone, a third of the cost of analyze()."""
-    args = [*source, "-map", "0:a:0", "-af", "apad=whole_dur=0.4,ebur128@full=peak=true"]
+    """The loudness meter alone, a fraction of the cost of analyze()."""
+    args = [*source, "-map", "0:a:0", "-af", f"{WINDOW}ebur128@full=peak=true"]
     log = _ffmpeg([*args, "-f", "null", "-"], data).stderr.decode("utf-8", "replace")
-    found = _ebur128(log.replace("\r", ""), "full")
-    return found
+    return _ebur128(log.replace("\r", ""), "full")
 
 
 def _envelope(samples: array, rate: int, channels: int):
@@ -133,17 +134,22 @@ def _band_graph() -> str:
 
 def analyze(path: str | Path) -> dict:
     """Loudness, peaks, spectrum, stereo width, silence and sync point of an audio file."""
-    rate, channels = probe(path)
-    meter = "apad=whole_dur=0.4,"  # lets the meter read sounds shorter than its window
+    return _analyze(path, *probe(path))
+
+
+def _analyze(path: str | Path, rate: int, channels: int, full: dict | None = None) -> dict:
+    """analyze() of a probed file; full is its _meter(), if that has run already."""
+    source = ["-i", Path(path).resolve()]
     phone = "highpass=f=350,highpass=f=350,lowpass=f=12000,lowpass=f=12000,"
-    graph = (
-        "[0:a:0]asplit=4[full][phone][bands][raw];"
-        f"[full]{meter}ebur128@full=peak=true,anullsink;"
-        f"[phone]{phone}{meter}ebur128@phone,anullsink;"
-        f"[bands]{_band_graph()};[raw]anull[pcm]"
-    )
-    args = ["-i", Path(path).resolve(), "-filter_complex", graph, "-map", "[pcm]"]
-    done = _ffmpeg([*args, "-f", "f32le", "-"])
+    narrow_meter = ["-map", "0:a:0", "-af", f"{phone}{WINDOW}ebur128@phone", "-f", "null", "-"]
+    graph = f"[0:a:0]asplit[bands][raw];[bands]{_band_graph()};[raw]anull[pcm]"
+    # Side by side in separate processes: one ffmpeg running several graphs at once is as fast,
+    # but drops lines of its log
+    with ThreadPoolExecutor() as pool:
+        metering = None if full else pool.submit(_meter, source)
+        narrowing = pool.submit(_ffmpeg, [*source, *narrow_meter])
+        done = _ffmpeg([*source, "-filter_complex", graph, "-map", "[pcm]", "-f", "f32le", "-"])
+    full = full or metering.result()
     log = done.stderr.decode("utf-8", "replace").replace("\r", "")
     samples = array("f", done.stdout)
     if not samples:
@@ -152,12 +158,16 @@ def analyze(path: str | Path) -> dict:
     seconds = len(samples) / channels / rate
     power, peaks, hop = _envelope(samples, rate, channels)
     peak = max(peaks)
+    # the sum of all squares from the milliseconds', of which the last may be shorter
+    step = hop * channels
+    energy = math.fsum(power) * step - power[-1] * (len(power) * step - len(samples))
     quiet = _amplitude(SILENCE_DB)
     loud = [i for i, p in enumerate(peaks) if p > quiet]
     head = loud[0] * hop / rate if loud else seconds
     tail = max(0.0, seconds - (loud[-1] + 1) * hop / rate) if loud else seconds
 
-    full, narrow = _ebur128(log, "full"), _ebur128(log, "phone")
+    narrow_log = narrowing.result().stderr.decode("utf-8", "replace").replace("\r", "")
+    narrow = _ebur128(narrow_log, "phone")
     long_enough = seconds >= 0.4
     bands = {}
     for name in BANDS:
@@ -186,7 +196,7 @@ def analyze(path: str | Path) -> dict:
         "loudness_range": full["range"] if long_enough and full["lufs"] is not None else None,
         "true_peak_db": full["true_peak"],
         "peak_db": _db(peak),
-        "rms_db": _db(math.sqrt(math.sumprod(samples, samples) / len(samples))),
+        "rms_db": _db(math.sqrt(energy / len(samples))),
         "clipped": _clipped(samples, peaks, hop, channels),
         "phone_lufs": narrow["lufs"] if long_enough else None,
         "phone_momentary_max": narrow["momentary"],

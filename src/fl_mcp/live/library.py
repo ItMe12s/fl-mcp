@@ -41,6 +41,21 @@ def _pick(items: Iterator[Item], query: str) -> list[Item]:
     ))
 
 
+def _fst(base: Path) -> Iterator[tuple[str, str, Path]]:
+    """Name, folder below base and path of every .fst below base, in the order of their paths."""
+    found = [
+        (directory, file)
+        for directory, _, files in os.walk(base)
+        for file in files
+        if file.lower().endswith(".fst")
+    ]
+    # not sorted(base.rglob()): with thousands of presets the Path work took most of a search
+    found.sort(key=lambda f: os.path.normcase(os.path.join(*f)).split(os.sep))
+    for directory, file in found:
+        place = os.path.relpath(directory, base).replace(os.sep, "/")
+        yield os.path.splitext(file)[0], place, Path(directory, file)
+
+
 def find_plugins(query: str = "", kind: str | None = None) -> list[Item]:
     """Plugins in FL's Plugin database; kind is "effect" or "instrument".
 
@@ -55,12 +70,11 @@ def find_plugins(query: str = "", kind: str | None = None) -> list[Item]:
                 continue
             # "Installed" lists every plugin by format, the other folders mostly repeat them
             for base in (root / "Installed" / folder, root / folder):
-                for path in sorted(base.rglob("*.fst")):
+                for stem, place, path in _fst(base):
                     # The Plugin Manager marks 64-bit builds: "Fruity Reeverb 2_x64"
-                    name = re.sub(r"[ _]?\(?x64\)?$", "", path.stem, flags=re.IGNORECASE)
+                    name = re.sub(r"[ _]?\(?x64\)?$", "", stem, flags=re.IGNORECASE)
                     if (folder_kind, name.lower()) not in seen:
                         seen.add((folder_kind, name.lower()))
-                        place = path.relative_to(base).parent.as_posix()
                         yield Item(name.strip(), f"{folder_kind}/{place}".removesuffix("/."), path)
 
     return _pick(items(), query)
@@ -72,8 +86,7 @@ def _presets(query: str, *folders: str) -> list[Item]:
     def items() -> Iterator[Item]:
         for root in (presets_dir(), patches_dir()):
             for base in (root / folder for folder in folders):
-                for path in sorted(base.rglob("*.fst")):
-                    yield Item(path.stem, path.relative_to(base).parent.as_posix(), path)
+                yield from (Item(*found) for found in _fst(base))
 
     return _pick(items(), query)
 

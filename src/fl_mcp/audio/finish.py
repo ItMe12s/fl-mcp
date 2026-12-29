@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from fl_mcp.audio.ffmpeg import ENCODERS, _decode, _encode, _pcm_input, probe
-from fl_mcp.audio.measure import _meter, analyze
+from fl_mcp.audio.ffmpeg import ENCODERS, _decode, _encode, _pcm_input
+from fl_mcp.audio.measure import _analyze, _meter
 from fl_mcp.audio.output import _check_target, _staged
 from fl_mcp.audio.samples import SILENCE_DB, _amplitude, _fade, _trim
 
@@ -38,8 +38,6 @@ def export(
     if fade_in < 0 or fade_out < 0:
         raise ValueError("Fades cannot be negative")
     target = _check_target(target, [source], overwrite, tuple(ENCODERS))
-    channels = channels or min(probe(source)[1], 2)
-
     samples, rate, channels = _decode(source, sample_rate, channels)
     total = len(samples) // channels
     start, end = (0, total) if trim_db is None else _trim(samples, channels, trim_db, source)
@@ -99,7 +97,7 @@ def export(
                 gain += miss / slope
         if peak_db is None and meter["true_peak"] > ceiling_db:
             raise RuntimeError(f"Could not keep the peaks under {ceiling_db} dBTP")
-        result = analyze(temp)
+        result = _analyze(temp, rate, channels, meter)
 
     depth = before["true_peak"] + gain - ceiling_db if limited else 0.0
     if depth > 3:

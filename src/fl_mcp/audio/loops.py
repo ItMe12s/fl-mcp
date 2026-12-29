@@ -4,7 +4,7 @@ import math
 from array import array
 from pathlib import Path
 
-from fl_mcp.audio.ffmpeg import _decode, _encode, _ffmpeg, probe
+from fl_mcp.audio.ffmpeg import _decode, _encode, _ffmpeg
 from fl_mcp.audio.output import GAPLESS, _check_target, _staged
 from fl_mcp.audio.samples import _fade
 
@@ -26,14 +26,15 @@ def _usual_step(samples: array, channels: int, span: int) -> float:
 
 def _read_back(path: Path, channels: int) -> array:
     """What a game's decoder gets from a file this module wrote."""
+    args = ["-v", "error", "-i", path, "-f", "f32le", "-"]
     if path.suffix.lower() != ".ogg":
-        return _decode(path)[0]
+        return array("f", _ffmpeg(args).stdout)
     # ffmpeg drops the last 128 frames of a one page Vorbis file. The format says the last
     # page's granule position is the length, so decode everything and cut there.
     data = path.read_bytes()
     frames = int.from_bytes(data[data.rfind(b"OggS") + 6 :][:8], "little")
-    args = ["-v", "error", "-flags2", "+skip_manual", "-c:a", "libvorbis", "-i", path]
-    return array("f", _ffmpeg([*args, "-f", "f32le", "-"]).stdout)[: frames * channels]
+    skip = ["-flags2", "+skip_manual", "-c:a", "libvorbis"]
+    return array("f", _ffmpeg([*skip, *args]).stdout)[: frames * channels]
 
 
 def loop(
@@ -47,7 +48,7 @@ def loop(
 ) -> dict:
     """Cut a loop of exactly round(seconds * rate) frames without a click at the seam."""
     target = _check_target(target, [source], overwrite, GAPLESS)
-    data, rate, channels = _decode(source, sample_rate, min(probe(source)[1], 2))
+    data, rate, channels = _decode(source, sample_rate)
     total = len(data) // channels
     frames, start = round(seconds * rate), round(start_seconds * rate)
     if frames < 2 or start < 0 or start + frames > total:

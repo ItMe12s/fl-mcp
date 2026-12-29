@@ -2,6 +2,7 @@
 
 import json
 from array import array
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from fl_mcp.audio.ffmpeg import _decode, _encode, probe
@@ -39,18 +40,23 @@ def pack(
     table = target.with_suffix(".json")
     if table.exists() and not overwrite:
         raise ValueError(f"{table} exists. Pass overwrite=True to replace it")
-    channels = channels or min(max(probe(f)[1] for f in sources), 2)
+
+    def take(file) -> array:
+        samples = _decode(file, sample_rate, channels)[0]
+        if trim_db is None:
+            return samples
+        first, last = _trim(samples, channels, trim_db, file)
+        return samples[first * channels : last * channels]
+
+    # every file takes a process or two, so they run side by side. Few, as FL may be playing
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        channels = channels or min(max(found[1] for found in pool.map(probe, sources)), 2)
+        decoded = iter(list(pool.map(take, sources)))
 
     unit = sample_rate // 20
     placed, sounds, cursor, end = [], {}, 0, 0
     for item in items:
-        takes = []
-        for file in item["files"]:
-            samples = _decode(file, sample_rate, channels)[0]
-            if trim_db is not None:
-                first, last = _trim(samples, channels, trim_db, file)
-                samples = samples[first * channels : last * channels]
-            takes.append(samples)
+        takes = [next(decoded) for _ in item["files"]]
         longest = max(len(t) for t in takes) // channels
         slot = -(-(longest + round(TAKE_GAP * sample_rate)) // unit)
         placed += [((cursor + i * slot) * unit, take) for i, take in enumerate(takes)]
