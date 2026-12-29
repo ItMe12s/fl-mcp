@@ -107,9 +107,22 @@ def test_a_detached_plugin_is_no_dialog(screen):
     assert ui.find("Reverb").is_plugin
 
 
-def test_typed_text_is_sent_in_the_characters_windows_knows(screen):
-    ui.type_text("a🎵")
-    assert [sent[2] for sent in screen.sent] == [0x61, 0xD83C, 0xDFB5]
+def test_typed_text_is_sent_in_the_characters_windows_knows(screen, monkeypatch):
+    monkeypatch.setattr(app, "user32", screen)
+    monkeypatch.setattr(app, "class_name", lambda hwnd: "TPluginForm")
+    ui.type_text("a 🎵")
+    assert [sent[1:3] for sent in screen.sent] == [
+        (0x0102, unit) for unit in (0x61, 0x20, 0xD83C, 0xDFB5)
+    ]
+    screen.sent.clear()
+    monkeypatch.setattr(app, "class_name", lambda hwnd: "TQuickEdit")
+    ui.type_text("a b")
+    assert [sent[1:3] for sent in screen.sent] == [
+        (0x0102, 0x61),
+        (0x0100, 0x20),
+        (0x0101, 0x20),
+        (0x0102, 0x62),
+    ]
 
 
 def test_a_click_counts_in_the_last_picture(screen):
@@ -195,6 +208,16 @@ def test_looking_opens_the_window_first(screen, monkeypatch, bridge):
     monkeypatch.setattr(channels, "getChannelName", lambda *_: "Lead")
     with pytest.raises(RuntimeError, match="no window named 'Lead'"):
         windows.fl_look("channel:3")
+
+
+def test_a_click_takes_the_names_fl_look_takes_and_shows_that_window(screen, monkeypatch):
+    monkeypatch.setattr(ui, "picture", lambda form, region: b"png")
+    monkeypatch.setattr(channels, "channelCount", lambda *_: 4)
+    monkeypatch.setattr(channels, "getChannelName", lambda *_: "Bass")
+    ui._views.update({20: ui.View(0, 0, 1), 22: ui.View(0, 0, 1)})  # the mixer seen last
+    assert windows.fl_click("channel:3", 10, 20)[0]["window"] == "Bass (Master)"
+    assert {sent[0] for sent in screen.sent} == {20}
+    assert windows.fl_press(["a"], window="channel:3")[0]["window"] == "Bass (Master)"
 
 
 def test_recording_tells_what_fl_asks(monkeypatch):

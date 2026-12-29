@@ -161,7 +161,7 @@ def forms() -> list[Form]:
 
 
 def current() -> Form:
-    """The open menu or dialog, else the window a picture was last made of, else the main one."""
+    """The open menu or dialog, else the window seen or used last, else the main one."""
     known = forms()
     if popup := next((form for form in known if form.is_popup), None):
         return popup
@@ -254,6 +254,7 @@ def _on_screen(form: Form, x: float, y: float) -> tuple[int, int]:
     spot = round(left + view.left + x * view.scale), round(top + view.top + y * view.scale)
     if not (left <= spot[0] < right and top <= spot[1] < bottom):
         raise ValueError(f"({x:g}, {y:g}) is outside {form.name!r}")
+    _views[form.hwnd] = _views.pop(form.hwnd)  # now the one used last, see current
     return spot
 
 
@@ -421,10 +422,7 @@ def press(keys: list[str], modifiers: list[str] | None = None, form: Form | None
 
 
 def type_text(text: str, form: Form | None = None) -> None:
-    hwnd = _keyboard_target(form)
-    units = text.encode("utf-16-le")  # Windows takes an emoji as two characters
-    for (unit,) in struct.iter_unpack("<H", units):
-        user32.PostMessageW(wintypes.HWND(hwnd), 0x0102, wintypes.WPARAM(unit), 0)
+    app.type_text(_keyboard_target(form), text)
 
 
 def _keyboard_target(form: Form | None) -> int:

@@ -93,7 +93,7 @@ def fl_click(
     missed changes nothing or the wrong thing. fl_history can undo most changes.
 
     Args:
-        window: Name as fl_look returned it.
+        window: As for fl_look, which must have shown it before.
         x: From the left edge of the picture.
         y: From its top edge.
         button: Right opens the menu of most things in FL.
@@ -104,14 +104,14 @@ def fl_click(
     """
     if (drag_to is not None) + (scroll is not None) + double > 1:
         raise ValueError("Give only one of double, drag_to and scroll")
-    form = ui.find(window)
+    if scroll is not None and not 1 <= abs(scroll) <= 100:
+        raise ValueError("scroll must be 1 to 100 steps up or down")
+    if drag_to is not None and (not drag_to or any(len(point) != 2 for point in drag_to)):
+        raise ValueError("drag_to must hold [x, y] positions")
+    form = _open(window)
     if scroll is not None:
-        if not 1 <= abs(scroll) <= 100:
-            raise ValueError("scroll must be 1 to 100 steps up or down")
         ui.scroll(form, x, y, scroll, modifiers)
     elif drag_to is not None:
-        if not drag_to or any(len(point) != 2 for point in drag_to):
-            raise ValueError("drag_to must hold [x, y] positions")
         ui.drag(form, [(x, y), *map(tuple, drag_to)], button, modifiers)
     else:
         ui.click(form, x, y, button, double, modifiers)
@@ -132,12 +132,13 @@ def fl_press(
             delete, insert, home, end, page_up, page_down, left, right, up, down or f1 to f12. In
             an open menu, the underlined letter picks an entry.
         text: Text to type into the field that was clicked last.
-        window: Where to press. Default: the open menu or dialog, else what was clicked last.
+        window: Where to press, as for fl_look. Default: the open menu or dialog, else what was
+            clicked last.
         modifiers: Keys held meanwhile, as ["ctrl"] with keys ["c"].
     """
     if (keys is None) == (text is None) or not (keys or text):
         raise ValueError("Give either keys or text")
-    form = ui.find(window) if window else None
+    form = _open(window) if window else None
     if text is not None:
         ui.type_text(text, form)
     else:

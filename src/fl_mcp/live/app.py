@@ -9,6 +9,7 @@ from __future__ import annotations
 import ctypes
 import os
 import re
+import struct
 import subprocess
 import time
 import winreg
@@ -341,6 +342,17 @@ def _press(hwnd: int, key: str) -> None:
         user32.PostMessageW(wintypes.HWND(hwnd), 0x0102, ord(key), 0)  # WM_CHAR
 
 
+def type_text(hwnd: int, text: str) -> None:
+    """Post text to a field, needs no focus either."""
+    of_fl = class_name(hwnd) == "TQuickEdit"
+    # Windows takes an emoji as two characters
+    for (unit,) in struct.iter_unpack("<H", text.encode("utf-16-le")):
+        # FL's own fields drop a space that comes as a character. Elsewhere the key would play
+        messages = (0x0100, 0x0101) if of_fl and unit == 0x20 else (0x0102,)
+        for message in messages:
+            user32.PostMessageW(wintypes.HWND(hwnd), message, wintypes.WPARAM(unit), 0)
+
+
 def gone(hwnd: int, timeout: float = 3.0) -> bool:
     deadline = time.monotonic() + timeout
     while user32.IsWindowVisible(wintypes.HWND(hwnd)):
@@ -392,8 +404,7 @@ def name_new_project(name: str) -> None:
     kids = children(form.hwnd)
     panel = next(i for i, (_, _, text) in enumerate(kids) if text == "Name and location")
     field = kids[panel + 1][0]
-    for character in name:
-        _press(field, character)
+    type_text(field, name)
     _press(field, "enter")
     if not gone(form.hwnd, 10):
         raise RuntimeError(f"FL Studio did not accept the project name {name!r}")
