@@ -13,6 +13,7 @@ from fl_mcp.live.link import close, command, wait_for
 def fl_status() -> dict:
     """Whether FL Studio runs and answers, the open project, unsaved changes, undo and dialogs.
 
+    "focus" is the channel, pattern, mixer track and window the composer is on.
     A dialog blocks FL until it is answered, see fl_answer_dialog.
     """
     main = app.main_window()
@@ -22,7 +23,7 @@ def fl_status() -> dict:
     out = {"running": True, "project": name, "path": None, "dialog": app.open_dialog()}
     try:
         close()  # a restarted loopMIDI needs a new connection
-        out |= {"connected": True, **command("session.state")}
+        out |= {"connected": True, **command("session.state"), "focus": command("overview.focus")}
         if name:
             # Several files can have this name; saving tells which one is open
             paths = [str(path) for path in project.candidates(name)]

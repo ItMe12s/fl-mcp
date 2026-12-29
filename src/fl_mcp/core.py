@@ -18,8 +18,8 @@ from fastmcp.tools import Tool
 from pydantic import ConfigDict, with_config
 
 INSTRUCTIONS = """
-Controls FL Studio on Windows, next to the person who composes in it. Start with fl_status, then
-fl_overview.
+Controls FL Studio on Windows, next to the person who composes in it. Start with fl_status and
+fl_overview, then call fl_changes once: later calls tell what is different since.
 
 Positions and lengths are in beats (quarter notes) unless a field says seconds or steps.
 Channel, mixer track, slot and playlist track numbers are the ones FL's own tools report:

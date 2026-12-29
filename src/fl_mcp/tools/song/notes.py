@@ -10,9 +10,6 @@ from fl_mcp.flp import notes as flp_notes
 from fl_mcp.live.project import edit_open_project, read_open_project
 from fl_mcp.music import harmony, midi_file
 
-DEFAULTS = {"pan": 0.5, "release": 0.5, "cutoff": 0.502, "resonance": 0.502, "pitch_cents": 0,
-            "color": 0, "slide": False, "group": 0, "byte_17": 0}
-
 
 def _change(
     channel: int, pattern: int | None, change: Callable[[FlpProject, int], object]
@@ -50,10 +47,7 @@ def fl_get_notes(channel: int, pattern: int | None = None) -> dict:
         "channel": channel,
         "pattern": pattern,
         "pattern_beats": flp_notes.pattern_beats(project, pattern),
-        "notes": [
-            {name: value for name, value in note.items() if DEFAULTS.get(name) != value}
-            for note in flp_notes.read(project, pattern, channel)
-        ],
+        "notes": flp_notes.brief(flp_notes.read(project, pattern, channel)),
     }
 
 

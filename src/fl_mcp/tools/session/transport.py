@@ -100,11 +100,4 @@ def fl_transport(
 def fl_overview() -> dict:
     """The whole project: transport, patterns, channels, changed playlist tracks, markers and
     used mixer tracks."""
-    return {
-        "transport": _state(),
-        "patterns": command("patterns.list"),
-        "channels": command("channels.list"),
-        "playlist": command("playlist.tracks"),
-        "markers": command("playlist.markers"),
-        "mixer": command("mixer.tracks"),
-    }
+    return command("overview.all", timeout=10)  # FL reads every channel and track for it

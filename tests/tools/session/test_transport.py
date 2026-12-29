@@ -136,7 +136,7 @@ def test_ranges_are_refused_before_fl(bridge, bad):
     assert not bridge
 
 
-def test_overview_collects_every_area(fl, monkeypatch):
+def test_overview_collects_every_area(fl, monkeypatch, bridge):
     from flmcp import registry  # the one the bridge loaded
 
     monkeypatch.setitem(registry.HANDLERS, "mixer.tracks", lambda: [{"track": 0}])
@@ -146,6 +146,7 @@ def test_overview_collects_every_area(fl, monkeypatch):
     monkeypatch.setattr(playlist, "trackCount", lambda: 0)
     monkeypatch.setattr(arrangement, "getMarkerName", lambda i: "")
     overview = fl_overview()
+    assert bridge == ["overview.all"]
     assert overview["mixer"] == [{"track": 0}]
     assert overview["transport"]["tempo"] == 130
     assert [p["index"] for p in overview["patterns"]] == [1]

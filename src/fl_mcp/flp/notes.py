@@ -14,6 +14,8 @@ SLIDE = 8
 NOTE = struct.Struct("<IHHIHHBBBBBBBB")
 FIELDS = {"midi", "time", "duration", "velocity", "pan", "release", "cutoff", "resonance",
           "pitch_cents", "color", "slide", "group", "byte_17"}
+DEFAULTS = {"pan": 0.5, "release": 0.5, "cutoff": 0.502, "resonance": 0.502, "pitch_cents": 0,
+            "color": 0, "slide": False, "group": 0, "byte_17": 0}
 
 
 def _knob(note: dict, field: str, default: float, full: int) -> int:
@@ -28,6 +30,7 @@ def _whole(note: dict, field: str, default: int | None, low: int, high: int) -> 
     if not isinstance(value, int) or not low <= value <= high:
         raise FlpError(f"Note {field} must be a whole number from {low} to {high}, got {value!r}")
     return value
+
 
 
 def _check(project: FlpProject, pattern: int, channel: int) -> None:
@@ -163,3 +166,11 @@ def pattern_beats(project: FlpProject, pattern: int) -> float:
     step = project.ppq // 4
     ends = (number(r[:4]) + max(number(r[8:12]), step) for r in _records(project, pattern))
     return project.whole_bars(max(ends, default=0) / project.ppq)
+
+
+def brief(notes: list[dict]) -> list[dict]:
+    """The notes without the properties that are at their default."""
+    return [
+        {name: value for name, value in note.items() if DEFAULTS.get(name) != value}
+        for note in notes
+    ]
