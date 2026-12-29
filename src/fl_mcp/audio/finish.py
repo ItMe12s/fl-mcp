@@ -9,18 +9,10 @@ from fl_mcp.audio.samples import SILENCE_DB, _amplitude, _fade, _trim
 
 
 def export(
-    source: str | Path,
-    target: str | Path,
-    *,
-    trim_db: float | None = SILENCE_DB,
-    fade_in: float = 0.0,
-    fade_out: float = 0.0,
-    lufs: float | None = None,
-    peak_db: float | None = None,
-    ceiling_db: float = -1.0,
-    sample_rate: int = 48000,
-    channels: int | None = None,
-    overwrite: bool = False,
+    source: str | Path, target: str | Path, *, trim_db: float | None = SILENCE_DB,
+    fade_in: float = 0.0, fade_out: float = 0.0, lufs: float | None = None,
+    peak_db: float | None = None, ceiling_db: float = -1.0, sample_rate: int = 48000,
+    channels: int | None = None, overwrite: bool = False,
 ) -> dict:
     """Trim, fade, level and encode a file, then measure what was written."""
     if lufs is not None and peak_db is not None:
@@ -108,11 +100,7 @@ def export(
     if lufs is not None and abs(miss) > 0.3:
         warnings.append(f"Reached {got} LUFS instead of {lufs}: the ceiling is in the way")
     return {
-        "path": str(target),
-        "gain_db": round(gain, 2),
-        "limited_db": round(max(depth, 0.0), 1),
-        "trimmed_head": round(start / rate, 4),
-        "trimmed_tail": round((total - end) / rate, 4),
-        "warnings": warnings,
-        **result,
+        "path": str(target), "gain_db": round(gain, 2), "limited_db": round(max(depth, 0.0), 1),
+        "trimmed_head": round(start / rate, 4), "trimmed_tail": round((total - end) / rate, 4),
+        "warnings": warnings, **result,
     }

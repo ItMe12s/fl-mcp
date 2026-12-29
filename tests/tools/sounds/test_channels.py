@@ -32,16 +32,8 @@ class Rack:
     @staticmethod
     def channel(name):
         return {
-            "name": name,
-            "color": -3659766,
-            "vol": 0.78125,
-            "pan": 0.0,
-            "mute": 0,
-            "solo": 0,
-            "sel": 0,
-            "fx": 0,
-            "cents": 0,
-            "range": 2,
+            "name": name, "color": -3659766, "vol": 0.78125, "pan": 0.0, "mute": 0, "solo": 0,
+            "sel": 0, "fx": 0, "cents": 0, "range": 2,
         }
 
     def param(self, i, step, param, _global):
@@ -111,10 +103,7 @@ def fl(monkeypatch):
             ),
             "quickQuantize": lambda *a: rack.writes.append(a),
         },
-        plugins: {
-            "isValid": lambda i, *_: i == 1,
-            "getPluginName": lambda *_: "Sytrus",
-        },
+        plugins: {"isValid": lambda i, *_: i == 1, "getPluginName": lambda *_: "Sytrus"},
         patterns: {"patternNumber": lambda: 3, "getPatternLength": lambda _: 16},
         general: {"getRecPPQ": lambda: 96},
         mixer: {"trackCount": lambda: 10},
@@ -130,11 +119,7 @@ def fl(monkeypatch):
 def test_list_is_compact_and_one_is_full(fl):
     kick, lead = fl_get_channels()
     assert kick == {
-        "index": 0,
-        "name": "Kick",
-        "type": "sampler",
-        "volume": 0.781,
-        "mixer_track": 0,
+        "index": 0, "name": "Kick", "type": "sampler", "volume": 0.781, "mixer_track": 0
     }
     assert (lead["type"], lead["plugin"]) == ("instrument", "Sytrus")
     one = fl_get_channels(0)
@@ -167,18 +152,8 @@ def test_a_name_that_fails_reads_empty(fl, monkeypatch):
 
 def test_set_everything_and_read_back(fl):
     info = fl_set_channel(
-        1,
-        name="Bass",
-        color="#00FF80",
-        volume=0.5,
-        pan=-1,
-        mute=True,
-        solo=True,
-        mixer_track=3,
-        pitch_cents=300,
-        pitch_range=4,
-        select=True,
-        show_editor=True,
+        1, name="Bass", color="#00FF80", volume=0.5, pan=-1, mute=True, solo=True, mixer_track=3,
+        pitch_cents=300, pitch_range=4, select=True, show_editor=True,
     )
     assert info["name"] == "Bass" and info["color"] == "#00ff80" and info["mixer_track"] == 3
     assert info["mute"] and info["solo"] and info["selected"]
@@ -191,13 +166,8 @@ def test_set_everything_and_read_back(fl):
 @pytest.mark.parametrize(
     "bad",
     [
-        {"volume": 1.1},
-        {"pan": -2},
-        {"pitch_range": 49},
-        {"color": "red"},
-        {"mixer_track": 10},
-        {"pitch_cents": 300},
-        {},
+        {"volume": 1.1}, {"pan": -2}, {"pitch_range": 49}, {"color": "red"}, {"mixer_track": 10},
+        {"pitch_cents": 300}, {},
     ],
 )
 def test_refused_before_any_write(fl, bad):
@@ -229,13 +199,10 @@ def test_play_note_ranges(bridge, bad):
 def test_steps_replace_the_row_and_read_back_in_natural_units(fl):
     fl.bits = {(0, 1)}
     row = fl_set_steps(
-        0,
-        steps=[0, {"step": 6, "velocity": 0.5, "pan": -1, "pitch": 72, "shift": 12}],
+        0, steps=[0, {"step": 6, "velocity": 0.5, "pan": -1, "pitch": 72, "shift": 12}]
     )
     assert row == {
-        "channel": 0,
-        "pattern": 3,
-        "length_steps": 16,
+        "channel": 0, "pattern": 3, "length_steps": 16,
         "steps": [0, {"step": 6, "velocity": 0.5, "pan": -1, "pitch": 72, "shift": 12}],
     }
     assert fl.params[0, 6, 7] == 6 * 24 + 12  # FL takes the shift as a position
@@ -254,12 +221,9 @@ def test_every_fills_the_pattern_and_swing_is_reported(fl):
 @pytest.mark.parametrize(
     ("step", "message"),
     [
-        ({"step": 2, "velocity": 1.1}, "from 0 to 1"),
-        ({"step": 2, "pan": -2}, "from -1 to 1"),
-        ({"step": 2, "shift": 24}, "0 to 23"),
-        ({"step": 2, "volume": 1}, "Unknown"),
-        (-1, "integer"),
-        (512, "integer"),
+        ({"step": 2, "velocity": 1.1}, "from 0 to 1"), ({"step": 2, "pan": -2}, "from -1 to 1"),
+        ({"step": 2, "shift": 24}, "0 to 23"), ({"step": 2, "volume": 1}, "Unknown"),
+        (-1, "integer"), (512, "integer"),
     ],
 )
 def test_bad_steps_are_refused_before_any_write(fl, step, message):
@@ -270,8 +234,7 @@ def test_bad_steps_are_refused_before_any_write(fl, step, message):
 
 
 @pytest.mark.parametrize(
-    "bad",
-    [{}, {"steps": [1], "every": 2}, {"every": 0}, {"every": 2, "offset": -1}, {"swing": 2}],
+    "bad", [{}, {"steps": [1], "every": 2}, {"every": 0}, {"every": 2, "offset": -1}, {"swing": 2}]
 )
 def test_set_steps_arguments(bridge, bad):
     with pytest.raises(ValueError):

@@ -14,15 +14,12 @@ from fl_mcp.music import harmony, midi_file
 MOST_NOTES = 500  # in one answer
 
 
-def _change(
-    channel: int, pattern: int | None, change: Callable[[FlpProject, int], object]
-) -> dict:
+def _change(channel: int, pattern: int | None, change: Callable[[FlpProject, int], object]) -> dict:
     def run(project: FlpProject) -> dict:
         number = project.current_pattern if pattern is None else pattern
         change(project, number)
         return {
-            "channel": channel,
-            "pattern": number,
+            "channel": channel, "pattern": number,
             "notes_now": len(flp_notes.read(project, number, channel)),
             "pattern_beats": flp_notes.pattern_beats(project, number),
         }
@@ -39,9 +36,7 @@ def _write(channel: int, pattern: int | None, notes: list, replace: bool,
 
 @tool(reads=True)
 def fl_get_notes(
-    channel: int,
-    pattern: int | None = None,
-    from_beat: float | None = None,
+    channel: int, pattern: int | None = None, from_beat: float | None = None,
     to_beat: float | None = None,
 ) -> dict:
     """Read a channel's notes in a pattern. Fails while there are unsaved changes.
@@ -68,10 +63,8 @@ def fl_get_notes(
             cut = bisect_right(ticks, ticks[first])
     shown, shared = flp_notes.rows(notes[first:cut])
     out = {
-        "channel": channel,
-        "pattern": pattern,
-        "pattern_beats": flp_notes.pattern_beats(project, pattern),
-        "notes": shown,
+        "channel": channel, "pattern": pattern,
+        "pattern_beats": flp_notes.pattern_beats(project, pattern), "notes": shown,
     }
     if shared:
         out["all"] = shared
@@ -84,10 +77,7 @@ def fl_get_notes(
 
 @tool
 def fl_write_notes(
-    channel: int,
-    notes: list[list | dict],
-    pattern: int | None = None,
-    replace: bool = False,
+    channel: int, notes: list[list | dict], pattern: int | None = None, replace: bool = False,
     all: dict | None = None,
 ) -> dict:
     """Write notes into a channel. Send all of a channel's notes at once. Reloads the project.
@@ -158,13 +148,8 @@ def fl_write_chords(
 
 @tool
 def fl_humanize(
-    channel: int,
-    velocity: float = 0.06,
-    timing: float = 0.02,
-    swing: float = 0.0,
-    grid: float = 0.25,
-    seed: int | None = None,
-    pattern: int | None = None,
+    channel: int, velocity: float = 0.06, timing: float = 0.02, swing: float = 0.0,
+    grid: float = 0.25, seed: int | None = None, pattern: int | None = None,
 ) -> dict:
     """Vary velocity and timing of a channel's notes, or add swing. Reloads the project.
 
@@ -220,8 +205,7 @@ def fl_import_midi(
         for channel, notes in joined.items():
             flp_notes.write(project, number, channel, notes, replace)
         return {
-            "pattern": number,
-            "pattern_beats": flp_notes.pattern_beats(project, number),
+            "pattern": number, "pattern_beats": flp_notes.pattern_beats(project, number),
             "notes_written": {channel: len(notes) for channel, notes in joined.items()},
             "tempo_in_file": song["tempo"],
         }

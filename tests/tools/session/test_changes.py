@@ -68,7 +68,5 @@ def test_fl_changes_reads_without_saving(fl, monkeypatch, bridge):
     monkeypatch.setattr(project, "title_name", lambda: None)
     assert fl_changes()["first_look"]
     monkeypatch.setattr(playlist, "getTrackName", lambda i: f"Track {i}")
-    assert fl_changes()["playlist"] == {
-        "changed": [{"track": 1, "name": ["Drums", "Track 1"]}]
-    }
+    assert fl_changes()["playlist"] == {"changed": [{"track": 1, "name": ["Drums", "Track 1"]}]}
     assert bridge == ["overview.snapshot", "overview.snapshot"]

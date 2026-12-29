@@ -34,16 +34,9 @@ def fl_analyze_audio(path: str, reference: str | None = None, picture: bool = Fa
 
 @tool(destroys=True)
 def fl_export_audio(
-    source: str,
-    target: str,
-    lufs: float | None = None,
-    peak_db: float | None = None,
-    ceiling_db: float = -1.0,
-    trim_db: float | None = -60.0,
-    fade_in: float = 0.0,
-    fade_out: float = 0.0,
-    sample_rate: int = 48000,
-    channels: int | None = None,
+    source: str, target: str, lufs: float | None = None, peak_db: float | None = None,
+    ceiling_db: float = -1.0, trim_db: float | None = -60.0, fade_in: float = 0.0,
+    fade_out: float = 0.0, sample_rate: int = 48000, channels: int | None = None,
     overwrite: bool = False,
 ) -> dict:
     """Make a finished file from a render: trim, fade, set the level, convert, measure again.
@@ -62,28 +55,16 @@ def fl_export_audio(
         overwrite: Replace an existing target.
     """
     return audio.export(
-        source,
-        target,
-        lufs=lufs,
-        peak_db=peak_db,
-        ceiling_db=ceiling_db,
-        trim_db=trim_db,
-        fade_in=fade_in,
-        fade_out=fade_out,
-        sample_rate=sample_rate,
-        channels=channels,
+        source, target, lufs=lufs, peak_db=peak_db, ceiling_db=ceiling_db, trim_db=trim_db,
+        fade_in=fade_in, fade_out=fade_out, sample_rate=sample_rate, channels=channels,
         overwrite=overwrite,
     )
 
 
 @tool(destroys=True)
 def fl_make_loop(
-    source: str,
-    target: str,
-    seconds: float,
-    start_seconds: float = 0.0,
-    sample_rate: int | None = None,
-    overwrite: bool = False,
+    source: str, target: str, seconds: float, start_seconds: float = 0.0,
+    sample_rate: int | None = None, overwrite: bool = False,
 ) -> dict:
     """Cut a sample exact, click free loop out of an audio file.
 
@@ -105,12 +86,8 @@ def fl_make_loop(
 
 @tool(destroys=True)
 def fl_pack_sounds(
-    items: list[dict],
-    target: str,
-    sample_rate: int = 48000,
-    channels: int | None = None,
-    trim_db: float | None = -60.0,
-    overwrite: bool = False,
+    items: list[dict], target: str, sample_rate: int = 48000, channels: int | None = None,
+    trim_db: float | None = -60.0, overwrite: bool = False,
 ) -> dict:
     """Pack takes of one-shot sounds into one file for a game, with a JSON map beside it.
 
@@ -126,11 +103,7 @@ def fl_pack_sounds(
         overwrite: Replace existing files.
     """
     sounds = audio.pack(
-        items,
-        target,
-        sample_rate=sample_rate,
-        channels=channels,
-        trim_db=trim_db,
+        items, target, sample_rate=sample_rate, channels=channels, trim_db=trim_db,
         overwrite=overwrite,
     )
     written = Path(target).resolve()

@@ -193,14 +193,6 @@ def pattern_beats(project: FlpProject, pattern: int) -> float:
     return project.whole_bars(max(ends, default=0) / project.ppq)
 
 
-def brief(notes: list[dict]) -> list[dict]:
-    """The notes without the properties that are at their default."""
-    return [
-        {name: value for name, value in note.items() if DEFAULTS.get(name) != value}
-        for note in notes
-    ]
-
-
 def _velocity(value: float) -> int | float:
     """The fewest decimals that are stored as the same 0-128."""
     two = short(value, 2)
@@ -213,7 +205,8 @@ def rows(notes: list[dict]) -> tuple[list, dict]:
     A note is a row [midi, time, duration, velocity], without the velocity at its default, or a
     dict when it has a property that is neither at its default nor shared.
     """
-    notes = brief(notes)
+    # Without the properties that are at their default
+    notes = [{k: v for k, v in note.items() if DEFAULTS.get(k) != v} for note in notes]
     shared = {
         key: value for key, value in (notes[0].items() if notes else ())
         if key not in ROW and all(key in note and note[key] == value for note in notes)

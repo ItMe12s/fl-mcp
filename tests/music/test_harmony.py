@@ -15,10 +15,8 @@ def chords(notes: list[dict]) -> list[list[int]]:
     [
         ("C", "major", [1, "ii", "V7"], [[60, 64, 67], [62, 65, 69], [67, 71, 74, 77]]),
         ("A", "minor", ["i", "VI"], [[69, 72, 76], [77, 81, 84]]),
-        ("A", "harmonic_minor", [5], [[76, 80, 83]]),
-        ("F#", "dorian", ["IV"], [[71, 75, 78]]),
-        ("Bb", "major", ["i9"], [[70, 74, 77, 81, 84]]),
-        ("c", "locrian", ["vii"], [[70, 73, 77]]),
+        ("A", "harmonic_minor", [5], [[76, 80, 83]]), ("F#", "dorian", ["IV"], [[71, 75, 78]]),
+        ("Bb", "major", ["i9"], [[70, 74, 77, 81, 84]]), ("c", "locrian", ["vii"], [[70, 73, 77]]),
     ],
 )
 def test_chords_follow_the_scale(key, scale, symbols, expected):
@@ -36,14 +34,9 @@ def test_timing_and_octave():
 @pytest.mark.parametrize(
     ("args", "options"),
     [
-        (("H", "major", [1]), {}),
-        (("C", "blues", [1]), {}),
-        (("C", "major", []), {}),
-        (("C", "major", [8]), {}),
-        (("C", "major", [0]), {}),
-        (("C", "major", ["iiii"]), {}),
-        (("C", "major", ["x"]), {}),
-        (("C", "major", [1]), {"beats": 0}),
+        (("H", "major", [1]), {}), (("C", "blues", [1]), {}), (("C", "major", []), {}),
+        (("C", "major", [8]), {}), (("C", "major", [0]), {}), (("C", "major", ["iiii"]), {}),
+        (("C", "major", ["x"]), {}), (("C", "major", [1]), {"beats": 0}),
         (("C", "major", [1]), {"octave": 10}),
     ],
 )
@@ -84,9 +77,7 @@ def test_a_step_stays_a_step():
     assert humanize([step], timing=0.1, seed=1)[0]["duration"] == 0
 
 
-@pytest.mark.parametrize(
-    "options", [{"velocity": -1}, {"timing": -1}, {"grid": 0}, {"swing": 1.5}]
-)
+@pytest.mark.parametrize("options", [{"velocity": -1}, {"timing": -1}, {"grid": 0}, {"swing": 1.5}])
 def test_bad_humanize_settings_are_refused(options):
     with pytest.raises(ValueError):
         humanize(grid_notes(), **options)

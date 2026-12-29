@@ -23,16 +23,13 @@ def song(monkeypatch):
 def test_clips_are_listed_under_what_they_play(song):
     spec = {"pattern": 1, "track": 2, "start_beat": 0, "length_beats": 4}
     clips.fl_add_clips([
-        spec, spec,
-        {**spec, "start_beat": 8, "offset_beats": 2, "length_beats": 2},
+        spec, spec, {**spec, "start_beat": 8, "offset_beats": 2, "length_beats": 2},
         {**spec, "track": 3, "start_beat": 16.5, "mute": True},
     ])
     assert clips.fl_get_clips() == {
         "arrangement": 0,
         "clips": [{"pattern": 1, "name": "Drums", "clips": {
-            "2@0": 4,
-            "2@0#2": 4,
-            "2@8": {"length_beats": 2, "offset_beats": 2},
+            "2@0": 4, "2@0#2": 4, "2@8": {"length_beats": 2, "offset_beats": 2},
             "3@16.5": {"length_beats": 4, "mute": True},
         }}],
         "patterns": [{"pattern": 1, "name": "Drums", "length_beats": 8}],
@@ -63,8 +60,7 @@ def test_arrangements_are_listed_only_when_there_are_several(song):
 
 def test_points_are_rows_both_ways(song):
     clips.fl_add_automation(
-        "volume", [[0, 0.25], {"beat": 2, "value": 0.5, "tension": 0.3}, [4, 1, 0, 2]], 3,
-        channel=0,
+        "volume", [[0, 0.25], {"beat": 2, "value": 0.5, "tension": 0.3}, [4, 1, 0, 2]], 3, channel=0
     )
     [found] = clips.fl_get_automation()["automation"]
     assert found["points"] == [[0, 0.25], [2, 0.5, 0.3], [4, 1, 0, 2]]

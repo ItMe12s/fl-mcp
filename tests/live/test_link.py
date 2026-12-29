@@ -107,8 +107,7 @@ def test_a_half_written_answer_is_read_again(fl, cut):
     [
         (["Microsoft GS Wavetable Synth 0", "loopMIDI Port 1"], None, "loopMIDI Port 1"),
         (["loopMIDI Port 1", "My Cable 2"], "My Cable", "My Cable 2"),
-        (["Microsoft GS Wavetable Synth 0"], None, None),
-        (["loopMIDI Port 1"], "My Cable", None),
+        (["Microsoft GS Wavetable Synth 0"], None, None), (["loopMIDI Port 1"], "My Cable", None),
     ],
 )
 def test_never_falls_back_to_an_unrelated_port(monkeypatch, ports, wanted, chosen):

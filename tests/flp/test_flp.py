@@ -49,8 +49,7 @@ def test_every_installed_project_round_trips():
 @pytest.mark.parametrize(
     ("data", "message"),
     [
-        (b"RIFF1234", "Not an FL"),
-        (build()[:-5], "truncated"),
+        (b"RIFF1234", "Not an FL"), (build()[:-5], "truncated"),
         (build()[:14] + b"XXXX" + build()[18:], "data chunk"),
     ],
 )
@@ -156,9 +155,7 @@ def _references(found: FlpProject) -> dict[str, Counter]:
 def _sounds(found: FlpProject) -> dict[str, list]:
     names = found.channels()
     return {
-        names[i]["name"]: [
-            e for e in block if e[0] not in (ev.CHANNEL_NEW, ev.LAYER_CHILD)
-        ]
+        names[i]["name"]: [e for e in block if e[0] not in (ev.CHANNEL_NEW, ev.LAYER_CHILD)]
         for i, block in _blocks(found).items()
     }
 
@@ -238,9 +235,7 @@ def check_remove_pattern(found: FlpProject, pattern: int) -> None:
     assert after.patterns() == names
     assert _sounds(after) == sounds
     now = _references(after)
-    assert now["notes"] == Counter(
-        {k: n for k, n in before["notes"].items() if k[0] != pattern}
-    )
+    assert now["notes"] == Counter({k: n for k, n in before["notes"].items() if k[0] != pattern})
     assert now["clips"] == Counter(
         {k: n for k, n in before["clips"].items() if k[1] != ("pattern", pattern)}
     )
@@ -280,8 +275,7 @@ def linked_project() -> FlpProject:
     notes.write(found, 2, 0, [{"midi": 65, "time": 0, "duration": 1}])
     made = automation.create(found, 1 << 16, [{"beat": 0, "value": 0}], "Lead volume")
     playlist.add(found, [
-        {"pattern": 1, "track": 1, "start_beat": 0},
-        {"pattern": 2, "track": 2, "start_beat": 0},
+        {"pattern": 1, "track": 1, "start_beat": 0}, {"pattern": 2, "track": 2, "start_beat": 0},
         {"channel": made, "track": 3, "start_beat": 0},
     ])
     controls = struct.pack("<III", 0, (1 << 16) + 1, 5) + struct.pack("<III", 0, 5, 7)
@@ -380,9 +374,7 @@ def test_new_pattern_goes_before_the_links_and_after_controls():
     found = linked_project()
     notes.write(found, 7, 0, [{"midi": 60, "duration": 1}])
     ids = [event_id for event_id, _ in found.events]
-    assert ids.index(ev.AUTOMATION_LINK) > max(
-        k for k, i in enumerate(ids) if i == ev.NOTES
-    )
+    assert ids.index(ev.AUTOMATION_LINK) > max(k for k, i in enumerate(ids) if i == ev.NOTES)
     assert ids[ids.index(ev.PATTERN_CONTROLS) - 1] == ev.PATTERN_NEW
 
 
@@ -402,16 +394,9 @@ def test_replace_and_delete_leave_other_channels_alone():
 @pytest.mark.parametrize(
     ("pattern", "channel", "bad"),
     [
-        (0, 0, {}),
-        (1000, 0, {}),
-        (1, 9, {}),
-        (1, 0, {"midi": 132}),
-        (1, 0, {"midi": 60.0}),
-        (1, 0, {"duration": -1}),
-        (1, 0, {"time": float("nan")}),
-        (1, 0, {"velocity": 100}),
-        (1, 0, {"pitch_cents": 1300}),
-        (1, 0, {"color": 256}),
+        (0, 0, {}), (1000, 0, {}), (1, 9, {}), (1, 0, {"midi": 132}), (1, 0, {"midi": 60.0}),
+        (1, 0, {"duration": -1}), (1, 0, {"time": float("nan")}), (1, 0, {"velocity": 100}),
+        (1, 0, {"pitch_cents": 1300}), (1, 0, {"color": 256}),
     ],
 )
 def test_bad_notes_change_nothing(pattern, channel, bad):
@@ -484,9 +469,7 @@ def test_removing_a_pattern_takes_its_time_markers():
 
 def test_take_sound_keeps_name_color_routing_levels_and_notes():
     found = project(names=("Lead", "Other", "Loaded"))
-    values = {
-        128: b"RGB\0", ev.CHANNEL_TARGET: u16(7), ev.CHANNEL_GROUP: struct.pack("<I", 2),
-    }
+    values = {128: b"RGB\0", ev.CHANNEL_TARGET: u16(7), ev.CHANNEL_GROUP: struct.pack("<I", 2)}
     start, end = found.channel_block(0)
     found.events[start:end] = [(i, values.get(i, data)) for i, data in found.events[start:end]]
     levels = found.find(ev.CHANNEL_LEVELS, start, end)
@@ -609,8 +592,7 @@ def test_an_effect_keeps_its_knobs_and_automation_when_moved():
     found = project(effects={(1, 0): "Reverb"})
     volume = setting(0x1FC0, 1, 0, 9000)
     found.events.append((ev.MIXER_SETTINGS, b"".join([
-        setting(0x1F00, 1, 0, 0), setting(0x1F01, 1, 0, 5120), volume,
-        setting(0x1F01, 2, 3, 12800),
+        setting(0x1F00, 1, 0, 0), setting(0x1F01, 1, 0, 5120), volume, setting(0x1F01, 2, 3, 12800)
     ])))
     targets = [0x70400000 | low for low in (0x8005, 0x1F01, 0x1FC0)]
     for target in targets:  # a parameter, the Mix knob, and the track's volume

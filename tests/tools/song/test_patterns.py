@@ -26,17 +26,13 @@ def fl(monkeypatch):
         s["current"] = copy
 
     fakes = {
-        "patternNumber": lambda: s["current"],
-        "patternMax": lambda: 8,
+        "patternNumber": lambda: s["current"], "patternMax": lambda: 8,
         "getPatternName": lambda i: pattern(i)["name"],
         "getPatternColor": lambda i: pattern(i)["color"],
         "getPatternLength": lambda i: pattern(i)["length"],
-        "isPatternDefault": lambda i: i not in s["used"],
-        "setPatternName": setter("name"),
-        "setPatternColor": setter("color"),
-        "setPatternLength": setter("length"),
-        "jumpToPattern": lambda i: s.update(current=i),
-        "findFirstNextEmptyPat": next_empty,
+        "isPatternDefault": lambda i: i not in s["used"], "setPatternName": setter("name"),
+        "setPatternColor": setter("color"), "setPatternLength": setter("length"),
+        "jumpToPattern": lambda i: s.update(current=i), "findFirstNextEmptyPat": next_empty,
         "clonePattern": clone,
     }
     for name, fn in fakes.items():
@@ -49,11 +45,7 @@ def test_lists_used_and_current(fl):
     found = command("patterns.list")
     assert [(p["index"], p["current"]) for p in found] == [(1, False), (4, True)]
     assert found[0] == {
-        "index": 1,
-        "name": "Drums",
-        "color": "#565148",
-        "length_steps": 16,
-        "current": False,
+        "index": 1, "name": "Drums", "color": "#565148", "length_steps": 16, "current": False
     }
 
 

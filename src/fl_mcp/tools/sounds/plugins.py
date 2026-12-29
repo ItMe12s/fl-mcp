@@ -64,9 +64,7 @@ def fl_get_plugin(target: str, query: str = "", limit: int = 64, start: int = 0)
     """
     if not 1 <= limit <= 128 or start < 0:
         raise ValueError("limit must be 1 to 128 and start at least 0")
-    found = command(
-        "plugins.get", target=target, query=query, limit=limit, start=start, timeout=15
-    )
+    found = command("plugins.get", target=target, query=query, limit=limit, start=start, timeout=15)
     return {**found, "parameters": [_compact(p) for p in found["parameters"]]}
 
 
@@ -119,8 +117,7 @@ def fl_step_preset(target: str, steps: int = 1) -> dict:
     before = command("plugins.preset", target=target, steps=steps, timeout=15)["preset"]
     # A plugin with one preset keeps its name, so an unchanged one is not an error
     wait_for(
-        lambda: command("plugins.preset", target=target),
-        lambda p: p["preset"] != before,
+        lambda: command("plugins.preset", target=target), lambda p: p["preset"] != before,
         timeout=0.5,
     )
     time.sleep(0.1)  # several steps show the names between first

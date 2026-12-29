@@ -10,8 +10,7 @@ from tests.flp.test_flp import NEW_FILES, needs_fl
 from tests.flp_builder import PPQ, build, payload, project, reload
 
 POINTS = [
-    {"beat": 0, "value": 0.2},
-    {"beat": 2, "value": 1.0, "tension": -0.5},
+    {"beat": 0, "value": 0.2}, {"beat": 2, "value": 1.0, "tension": -0.5},
     {"beat": 6, "value": 0.0, "tension": 0.5},
 ]
 
@@ -80,8 +79,7 @@ def test_fl_20_clips_are_read_but_not_edited():
     found = project(version="20.8.3.1", playlist=record)
     assert playlist.read(found)[0]["clip"] == "1@0"
     for edit in (
-        lambda: playlist.remove(found, ["1@0"]),
-        lambda: playlist.add(found, [clip(2, 0)]),
+        lambda: playlist.remove(found, ["1@0"]), lambda: playlist.add(found, [clip(2, 0)]),
         lambda: playlist.edit(found, [{"clip": "1@0", "mute": True}]),
         lambda: playlist.split(found, "1@0", [1]),
     ):
@@ -184,8 +182,7 @@ def test_one_bad_clip_stores_no_clip(bad):
 def test_unknown_clip_and_arrangement_are_refused():
     found = project()
     for call in (
-        lambda: playlist.remove(found, ["1@0"]),
-        lambda: playlist.read(found, 3),
+        lambda: playlist.remove(found, ["1@0"]), lambda: playlist.read(found, 3),
         lambda: playlist.add(found, [clip(1, 0)], 3),
     ):
         with pytest.raises(FlpError):
@@ -313,9 +310,7 @@ def test_set_points_keeps_header_and_tail_and_pads_from_beat_zero():
     new = found.events[k][1]
     assert new[:17] == old[:17]
     assert new[21 + 24 * 2 :] == tail
-    assert [(p["beat"], p["value"]) for p in automation.points(found, made)] == [
-        (0, 0.5), (3, 0.5)
-    ]
+    assert [(p["beat"], p["value"]) for p in automation.points(found, made)] == [(0, 0.5), (3, 0.5)]
     automation.set_points(found, made, [{"beat": 0, "value": 1}])
     assert [p["beat"] for p in automation.points(found, made)] == [0, 1]
 
@@ -323,13 +318,9 @@ def test_set_points_keeps_header_and_tail_and_pads_from_beat_zero():
 @pytest.mark.parametrize(
     "points",
     [
-        [],
-        [{"beat": 0, "value": 2}],
-        [{"beat": -1, "value": 0}],
-        [{"beat": float("inf"), "value": 0}],
-        [{"beat": 0, "value": float("nan")}],
-        [{"beat": 2, "value": 0}, {"beat": 1, "value": 0}],
-        [{"beat": 0, "value": 0, "tension": 2}],
+        [], [{"beat": 0, "value": 2}], [{"beat": -1, "value": 0}],
+        [{"beat": float("inf"), "value": 0}], [{"beat": 0, "value": float("nan")}],
+        [{"beat": 2, "value": 0}, {"beat": 1, "value": 0}], [{"beat": 0, "value": 0, "tension": 2}],
     ],
 )
 def test_bad_points_add_no_channel(points):

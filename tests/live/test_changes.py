@@ -37,22 +37,16 @@ def test_changed_items_give_only_the_fields_that_differ():
     before = live(channels=[channel(0, "Kick")], patterns=[{"index": 1, "name": "A"}])
     after = live(
         channels=[channel(0, "Kick", volume=0.5, mute=True), channel(1, "Snare")],
-        patterns=[{"index": 2, "name": "B"}],
-        markers=[{"index": 0, "name": "Drop"}],
+        patterns=[{"index": 2, "name": "B"}], markers=[{"index": 0, "name": "Drop"}],
     )
     after["transport"]["tempo"] = 140.0
     assert changes.diff_live(before, after) == {
         "transport": {"tempo": [130.0, 140.0]},
         "channels": {
             "added": [channel(1, "Snare")],
-            "changed": [
-                {"index": 0, "name": "Kick", "volume": [0.78, 0.5], "mute": [False, True]}
-            ],
+            "changed": [{"index": 0, "name": "Kick", "volume": [0.78, 0.5], "mute": [False, True]}],
         },
-        "patterns": {
-            "added": [{"index": 2, "name": "B"}],
-            "removed": [{"index": 1, "name": "A"}],
-        },
+        "patterns": {"added": [{"index": 2, "name": "B"}], "removed": [{"index": 1, "name": "A"}]},
         "markers": {"added": [{"index": 0, "name": "Drop"}]},
     }
 

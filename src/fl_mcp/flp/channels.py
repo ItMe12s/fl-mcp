@@ -41,8 +41,7 @@ def audio_clip(project: FlpProject, path: str) -> int:
         if channel["type"] == ev.TYPE_AUDIO and channel["sample"].lower() == path.lower():
             return index
     return append(project, "sampler", {
-        ev.CHANNEL_TYPE: bytes([ev.TYPE_AUDIO]),
-        ev.CHANNEL_NAME: project.encode(Path(path).stem),
+        ev.CHANNEL_TYPE: bytes([ev.TYPE_AUDIO]), ev.CHANNEL_NAME: project.encode(Path(path).stem),
         ev.SAMPLE_PATH: project.encode(path),
     })
 
@@ -50,8 +49,7 @@ def audio_clip(project: FlpProject, path: str) -> int:
 def add_layer(project: FlpProject, children: list[int], name: str | None = None) -> int:
     """A layer channel, which plays these channels together. Returns its index."""
     index = append(project, "sampler", {
-        ev.CHANNEL_TYPE: bytes([ev.TYPE_LAYER]),
-        ev.CHANNEL_NAME: project.encode(name or "Layer"),
+        ev.CHANNEL_TYPE: bytes([ev.TYPE_LAYER]), ev.CHANNEL_NAME: project.encode(name or "Layer")
     })
     start, end = project.channel_block(index)
     # No layer in FL's demos has event 132, every sampler has
@@ -289,13 +287,8 @@ def sampler_preset(path: str, name: str) -> bytes:
         return (value + "\0").encode("utf-16-le")
 
     events = [
-        (ev.VERSION, ".".join(map(str, version)).encode() + b"\0"),
-        (28, b"\x03"),
-        (ev.CHANNEL_NEW, bytes(2)),
-        (ev.CHANNEL_TYPE, b"\0"),
-        (ev.CHANNEL_ENABLED, b"\x01"),
-        (20, b"\0"),
-        (ev.SAMPLE_PATH, text(path)),
-        (ev.CHANNEL_NAME, text(name)),
+        (ev.VERSION, ".".join(map(str, version)).encode() + b"\0"), (28, b"\x03"),
+        (ev.CHANNEL_NEW, bytes(2)), (ev.CHANNEL_TYPE, b"\0"), (ev.CHANNEL_ENABLED, b"\x01"),
+        (20, b"\0"), (ev.SAMPLE_PATH, text(path)), (ev.CHANNEL_NAME, text(name)),
     ]
     return ev.to_file(events, version, struct.pack("<HHH", 0x20, 1, 96))

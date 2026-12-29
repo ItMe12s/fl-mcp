@@ -86,10 +86,8 @@ def _new_signature(project: FlpProject, beat: float, numerator: int,
     _check_signature(numerator, denominator)
     extra = [(46, b"\0"), (45, b"\0"), (168, bytes(4)), (101, bytes(2))]
     return [
-        (ev.MARKER, _position(project, beat, SIGNATURE)),
-        (ev.MARKER_NUMERATOR, bytes([numerator])),
-        (ev.MARKER_DENOMINATOR, bytes([denominator])),
-        *extra,
+        (ev.MARKER, _position(project, beat, SIGNATURE)), (ev.MARKER_NUMERATOR, bytes([numerator])),
+        (ev.MARKER_DENOMINATOR, bytes([denominator])), *extra,
         (ev.MARKER_NAME, project.encode(f"{numerator}/{denominator}")),
     ]
 

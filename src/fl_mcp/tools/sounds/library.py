@@ -18,10 +18,8 @@ LOAD_TIMEOUT = 30.0
 
 @tool(reads=True)
 def fl_find(
-    kind: Literal["instrument", "effect", "preset", "effect_preset", "sample"],
-    query: str = "",
-    folder: str | None = None,
-    limit: int = 25,
+    kind: Literal["instrument", "effect", "preset", "effect_preset", "sample"], query: str = "",
+    folder: str | None = None, limit: int = 25,
 ) -> dict:
     """Search what is installed: instruments, effects, their presets, audio samples.
     Samples come as folder: file names; join both for the path.
@@ -105,12 +103,8 @@ def _describe(channel: int) -> dict:
 
 @tool
 def fl_add_channel(
-    instrument: str | None = None,
-    sample: str | None = None,
-    clone: int | None = None,
-    name: str | None = None,
-    mixer_track: int | None = None,
-    volume: float | None = None,
+    instrument: str | None = None, sample: str | None = None, clone: int | None = None,
+    name: str | None = None, mixer_track: int | None = None, volume: float | None = None,
     layer: list[int] | None = None,
 ) -> dict:
     """Add a channel: an instrument, a sample, a copy of another channel, or a layer.
@@ -159,9 +153,7 @@ def _replaced(channel: int) -> dict:
 
 @tool(destroys=True)
 def fl_replace_sound(
-    channel: int,
-    instrument: str | None = None,
-    sample: str | None = None,
+    channel: int, instrument: str | None = None, sample: str | None = None,
     layer: list[int] | None = None,
 ) -> dict:
     """Give a channel another sound. Notes, name, color, volume, pan and mixer track stay. Reloads

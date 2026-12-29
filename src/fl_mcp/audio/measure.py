@@ -41,9 +41,7 @@ def _ebur128(log: str, name: str) -> dict:
     integrated = value("I")
     return {
         "lufs": integrated if integrated is not None and integrated > -70 else None,
-        "range": value("LRA"),
-        "true_peak": value("Peak"),
-        "momentary": loudest(0),
+        "range": value("LRA"), "true_peak": value("Peak"), "momentary": loudest(0),
         "short_term": loudest(1),
     }
 
@@ -134,7 +132,7 @@ def _band_graph() -> str:
 
 def analyze(path: str | Path) -> dict:
     """Loudness, peaks, spectrum, stereo width, silence and sync point of an audio file."""
-    return _analyze(path, *probe(path))
+    return _analyze(path, *probe(path)[:2])
 
 
 def _analyze(path: str | Path, rate: int, channels: int, full: dict | None = None) -> dict:
@@ -187,24 +185,17 @@ def _analyze(path: str | Path, rate: int, channels: int, full: dict | None = Non
         side_mid = round(10 * math.log10(max(side, floor) / max(mid, floor)), 1)
 
     return {
-        "seconds": round(seconds, 4),
-        "sample_rate": rate,
-        "channels": channels,
-        "lufs": full["lufs"] if long_enough else None,
-        "lufs_short_term_max": full["short_term"],
+        "seconds": round(seconds, 4), "sample_rate": rate, "channels": channels,
+        "lufs": full["lufs"] if long_enough else None, "lufs_short_term_max": full["short_term"],
         "lufs_momentary_max": full["momentary"],
         "loudness_range": full["range"] if long_enough and full["lufs"] is not None else None,
-        "true_peak_db": full["true_peak"],
-        "peak_db": _db(peak),
+        "true_peak_db": full["true_peak"], "peak_db": _db(peak),
         "rms_db": _db(math.sqrt(energy / len(samples))),
         "clipped": _clipped(samples, peaks, hop, channels),
         "phone_lufs": narrow["lufs"] if long_enough else None,
-        "phone_momentary_max": narrow["momentary"],
-        "bands_db": bands,
-        "stereo_correlation": correlation,
-        "side_to_mid_db": side_mid,
-        "head_silence": round(head, 3),
-        "tail_silence": round(tail, 3),
+        "phone_momentary_max": narrow["momentary"], "bands_db": bands,
+        "stereo_correlation": correlation, "side_to_mid_db": side_mid,
+        "head_silence": round(head, 3), "tail_silence": round(tail, 3),
         "sync_seconds": round(_attack_start(power) * hop / rate, 3) if loud else None,
         "silent": not loud,
     }

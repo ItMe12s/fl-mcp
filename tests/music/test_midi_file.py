@@ -11,8 +11,7 @@ def note(midi, time, duration=1.0, velocity=1.0):
 def test_round_trip(tmp_path):
     tracks = [
         {
-            "name": "Bässe",
-            "program": 33,
+            "name": "Bässe", "program": 33,
             "notes": [note(40, 0, 0.5, 0.5), note(40, 0.5, 0.25), note(47, 0.5)],
         },
         {"name": "Drums", "drums": True, "notes": [note(36, 0, 0.25)]},
@@ -23,9 +22,7 @@ def test_round_trip(tmp_path):
     bass, drums, lead = got["tracks"]
     assert (bass["channel"], bass["program"], bass["drums"]) == (1, 33, False)
     assert [(n["midi"], n["time"], n["duration"]) for n in bass["notes"]] == [
-        (40, 0, 0.5),
-        (40, 0.5, 0.25),
-        (47, 0.5, 1),
+        (40, 0, 0.5), (40, 0.5, 0.25), (47, 0.5, 1)
     ]
     assert bass["notes"][0]["velocity"] == pytest.approx(0.5, abs=0.004)
     assert (drums["channel"], drums["drums"], drums["program"]) == (9, True, None)
@@ -56,9 +53,7 @@ def test_type_0_running_status_and_overlaps(tmp_path):
     piano, drums = got["tracks"]
     assert (piano["channel"], piano["program"]) == (2, 5)
     assert [(n["midi"], n["time"], n["duration"]) for n in piano["notes"]] == [
-        (60, 0, 1),
-        (60, 0.5, 1.5),
-        (64, 2, 1),
+        (60, 0, 1), (60, 0.5, 1.5), (64, 2, 1)
     ]
     assert drums["drums"] and drums["notes"][0]["duration"] == 2.5
 

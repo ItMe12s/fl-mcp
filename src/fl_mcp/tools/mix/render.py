@@ -123,14 +123,10 @@ def _reopen(source: Path) -> str | None:
 
 @tool
 def fl_render(
-    folder: str | None = None,
-    formats: list[Format] | None = None,
+    folder: str | None = None, formats: list[Format] | None = None,
     what: Literal["mix", "mixer_tracks", "channels", "patterns"] = "mix",
-    only: list[int] | None = None,
-    mode: Literal["song", "pattern"] | None = None,
-    close_fl: bool = False,
-    project_path: str | None = None,
-    analyze: bool = True,
+    only: list[int] | None = None, mode: Literal["song", "pattern"] | None = None,
+    close_fl: bool = False, project_path: str | None = None, analyze: bool = True,
     timeout: float = 600,
 ) -> dict:
     """Render the saved project to files and measure them.

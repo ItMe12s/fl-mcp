@@ -158,8 +158,7 @@ class FlpProject:
                 "type": number(found.get(ev.CHANNEL_TYPE, b"")),
                 "name": self.decode(found.get(ev.CHANNEL_NAME, b"")) or f"Channel {index}",
                 "sample": self.decode(found.get(ev.SAMPLE_PATH, b"")),
-                "mixer_track": number(target),
-                "enabled": found.get(ev.CHANNEL_ENABLED) != b"\0",
+                "mixer_track": number(target), "enabled": found.get(ev.CHANNEL_ENABLED) != b"\0",
             }
         return out
 

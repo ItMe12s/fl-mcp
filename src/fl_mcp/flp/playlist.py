@@ -124,11 +124,8 @@ def read(project: FlpProject, arrangement: int | None = None) -> list[dict]:
     for name, clip in _named(project, project.arrangement(arrangement)).items():
         position, _, item, length, _, _, _, flags, _, _, _ = CLIP.unpack_from(clip)
         entry = {
-            "clip": name,
-            "track": int(name.split("@")[0]),
-            "start_beat": position / project.ppq,
-            "length_beats": length / project.ppq,
-            "mute": bool(flags & MUTED),
+            "clip": name, "track": int(name.split("@")[0]), "start_beat": position / project.ppq,
+            "length_beats": length / project.ppq, "mute": bool(flags & MUTED),
         }
         if item > ev.PATTERN_ITEM:
             pattern = item - ev.PATTERN_ITEM

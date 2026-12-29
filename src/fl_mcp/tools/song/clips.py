@@ -53,9 +53,7 @@ class Point(TypedDict):
 
 @tool(reads=True)
 def fl_get_clips(
-    arrangement: int | None = None,
-    track: int | None = None,
-    from_beat: float | None = None,
+    arrangement: int | None = None, track: int | None = None, from_beat: float | None = None,
     to_beat: float | None = None,
 ) -> dict:
     """List the playlist's clips, patterns and arrangements. Fails while there are unsaved
@@ -253,10 +251,8 @@ def fl_get_automation(channel: int | None = None) -> dict:
     ]
     return {"automation": [
         {
-            "channel": index,
-            "points": playlist.point_rows(automation.points(project, index)),
-            "name": known[index]["name"],
-            "rec_event_ids": automation.targets(project, index),
+            "channel": index, "points": playlist.point_rows(automation.points(project, index)),
+            "name": known[index]["name"], "rec_event_ids": automation.targets(project, index),
         }
         for index in wanted
     ]}
@@ -282,10 +278,7 @@ def fl_set_automation(channel: int, points: list[Point | list]) -> dict:
 
 @tool
 def fl_set_arrangement(
-    arrangement: int | None = None,
-    name: str | None = None,
-    copy: bool = False,
-    empty: bool = False,
+    arrangement: int | None = None, name: str | None = None, copy: bool = False, empty: bool = False
 ) -> dict:
     """Switch to an arrangement, rename it, or make a new one. Reloads the project.
 
@@ -312,12 +305,9 @@ def fl_set_arrangement(
 
 @tool(destroys=True)
 def fl_delete(
-    clips: list[str] | None = None,
-    patterns: list[int] | None = None,
-    channels: list[int] | None = None,
-    effects: list[dict] | None = None,
-    arrangement: int | None = None,
-    markers: list[int] | None = None,
+    clips: list[str] | None = None, patterns: list[int] | None = None,
+    channels: list[int] | None = None, effects: list[dict] | None = None,
+    arrangement: int | None = None, markers: list[int] | None = None,
 ) -> dict:
     """Delete clips, patterns, channels, mixer effects and time markers. Reloads the project.
 

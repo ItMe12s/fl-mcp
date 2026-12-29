@@ -16,7 +16,7 @@ from ctypes import wintypes
 from dataclasses import dataclass
 from pathlib import Path
 
-from fl_mcp.live.link import command
+from fl_mcp.live.link import _registry, command
 
 EXE_NAMES = ("fl64.exe", "fl.exe")
 MAIN_CLASS = "TFruityLoopsMainForm"
@@ -189,11 +189,7 @@ def registry_versions() -> list[str]:
 
 
 def _registry_exe() -> str:
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Image-Line\Shared\Paths") as key:
-            return str(winreg.QueryValueEx(key, "FL Studio")[0])
-    except OSError:
-        return ""
+    return _registry(r"Software\Image-Line\Shared\Paths", "FL Studio")
 
 
 def find_fl_exe() -> Path:
@@ -273,9 +269,7 @@ def hand_over(path: str | Path) -> None:
     if path.suffix.lower() == ".flp":
         require_saved()
     helper = subprocess.Popen(
-        [str(find_fl_exe()), str(path)],
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
+        [str(find_fl_exe()), str(path)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
     try:

@@ -61,9 +61,7 @@ def read_midi(path: str | Path) -> dict:
                     "drums": channel == DRUMS,
                     "notes": [
                         {
-                            "midi": pitch,
-                            "time": on / ticks,
-                            "duration": max(off - on, 1) / ticks,
+                            "midi": pitch, "time": on / ticks, "duration": max(off - on, 1) / ticks,
                             "velocity": round(velocity / 127, 4),
                         }
                         for pitch, on, velocity, off in sorted(
@@ -92,12 +90,8 @@ def _events(track: dict, channel: int) -> list[tuple[int, int, mido.Message]]:
 
 
 def write_midi(
-    path: str | Path,
-    tracks: list[dict],
-    tempo: float = 120.0,
-    time_signature: list[int] | tuple[int, int] = (4, 4),
-    *,
-    overwrite: bool = False,
+    path: str | Path, tracks: list[dict], tempo: float = 120.0,
+    time_signature: list[int] | tuple[int, int] = (4, 4), *, overwrite: bool = False,
 ) -> Path:
     """Write a type 1 MIDI file from tracks shaped like read_midi returns them."""
     path = Path(path).resolve()

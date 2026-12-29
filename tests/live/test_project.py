@@ -143,10 +143,8 @@ def test_save_fails_when_the_file_does_not_change(fl, tmp_path):
 @pytest.mark.parametrize(
     ("change", "message"),
     [
-        ({"title": "FL Studio 2026"}, "never saved"),
-        ({"processes": {}}, "not running"),
-        ({"processes": {10: "", 11: ""}}, "More than one"),
-        ({"dialog": "Confirm"}, "dialog"),
+        ({"title": "FL Studio 2026"}, "never saved"), ({"processes": {}}, "not running"),
+        ({"processes": {10: "", 11: ""}}, "More than one"), ({"dialog": "Confirm"}, "dialog"),
         ({"recording": True}, "recording"),
     ],
 )
@@ -354,11 +352,9 @@ def test_a_playing_song_is_left_alone(fl, monkeypatch, tmp_path, action):
     new = tmp_path / "new.flp"
     calls = {
         "edit": lambda: project.edit_open_project(rename_channel),
-        "restore": lambda: project.restore(old),
-        "open": lambda: project.open_project(fl.path),
+        "restore": lambda: project.restore(old), "open": lambda: project.open_project(fl.path),
         "new": lambda: project.new_project(new, template=fl.path),
-        "save_as": lambda: project.save_as(new),
-        "close": lambda: app.close_fl(),
+        "save_as": lambda: project.save_as(new), "close": lambda: app.close_fl(),
     }
     with pytest.raises(RuntimeError, match="composer is listening.*fl_transport.*started"):
         calls[action]()
@@ -453,8 +449,7 @@ def test_the_oldest_backup_survives_until_restored_over_unsaved_work(fl):
     [
         ("t1.flp - FL Studio 2026", "t1.flp"),
         ("my song - v2.flp - FL Studio 2026", "my song - v2.flp"),
-        ("*t1.flp - FL Studio 2026", "t1.flp"),
-        ("t1.flp* - FL Studio 2026", "t1.flp"),
+        ("*t1.flp - FL Studio 2026", "t1.flp"), ("t1.flp* - FL Studio 2026", "t1.flp"),
         ("FL Studio 2026", None),
     ],
 )
@@ -499,10 +494,8 @@ def program(monkeypatch, tmp_path):
 @pytest.mark.parametrize(
     ("key", "value", "message"),
     [
-        ("processes", {}, "not running"),
-        ("processes", {10: "", 11: ""}, "More than one"),
-        ("dialog", "Confirm", "dialog"),
-        ("recording", True, "recording"),
+        ("processes", {}, "not running"), ("processes", {10: "", 11: ""}, "More than one"),
+        ("dialog", "Confirm", "dialog"), ("recording", True, "recording"),
         ("unsaved", True, "unsaved"),
     ],
 )
@@ -677,8 +670,7 @@ class Renderer:
 
 
 @pytest.mark.parametrize(
-    ("classes", "timeout", "message"),
-    [(("TMsgForm",), 60, "dialog"), ((), 0, "longer")],
+    ("classes", "timeout", "message"), [(("TMsgForm",), 60, "dialog"), ((), 0, "longer")]
 )
 def test_a_stuck_render_is_killed(monkeypatch, tmp_path, classes, timeout, message):
     process = Renderer(1000)

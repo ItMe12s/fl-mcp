@@ -21,8 +21,7 @@ def test_rows_and_dicts_are_written_mixed_and_read_back(song):
     out = notes.fl_get_notes(1)
     assert out["all"] == {"release": 0.0}
     assert out["notes"] == [
-        [60, 0, 1],
-        {"midi": 64, "time": 1, "duration": 1, "velocity": 0.8, "slide": True},
+        [60, 0, 1], {"midi": 64, "time": 1, "duration": 1, "velocity": 0.8, "slide": True}
     ]
     assert "notes_total" not in out and "continue_from_beat" not in out
     notes.fl_write_notes(1, out["notes"], replace=True, all=out["all"])

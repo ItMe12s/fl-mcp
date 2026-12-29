@@ -37,7 +37,7 @@ def make_png(pixels: bytes, width: int, height: int, filters: str) -> bytes:
                     "-vf", filters, "-f", "image2pipe", "-c:v", "png", "-"], pixels).stdout
 
 
-def _probe(path: str | Path) -> tuple[int, int, str]:
+def probe(path: str | Path) -> tuple[int, int, str]:
     """Sample rate and channel count of the first audio stream, and the file's length."""
     path = Path(path).resolve()
     if not path.is_file():
@@ -55,19 +55,14 @@ def _probe(path: str | Path) -> tuple[int, int, str]:
     return int(stream["sample_rate"]), int(stream["channels"]), found["format"].get("duration")
 
 
-def probe(path: str | Path) -> tuple[int, int]:
-    """Sample rate and channel count of the first audio stream."""
-    return _probe(path)[:2]
-
-
 def seconds(path: str | Path) -> float:
     """Length of an audio file."""
-    return float(_probe(path)[2])
+    return float(probe(path)[2])
 
 
 def _decode(path: str | Path, rate: int | None = None, channels: int | None = None):
     """Interleaved float samples, sample rate and channel count, stereo at most unless asked."""
-    native_rate, native_channels = probe(path)
+    native_rate, native_channels, _ = probe(path)
     rate, channels = rate or native_rate, channels or min(native_channels, 2)
     filters = [f"aresample={rate}"]
     # ffmpeg's own upmix of mono would drop it by 3 dB

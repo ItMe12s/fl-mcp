@@ -34,8 +34,7 @@ def effect(name: str, track: int, slot: int) -> list:
     return [
         (ev.PLUGIN_ID, text(name)),
         (ev.PLUGIN_WRAPPER, struct.pack("<II", track, slot) + b"window"),
-        (ev.CHANNEL_NAME, text(name)),
-        (ev.PLUGIN_STATE, b"state of " + name.encode()),
+        (ev.CHANNEL_NAME, text(name)), (ev.PLUGIN_STATE, b"state of " + name.encode()),
     ]
 
 
@@ -54,11 +53,8 @@ def mixer_events(tracks: int, effects: dict, track_event: bool) -> list:
 
 
 def build(
-    version: str = "26.1.4.5589",
-    playlist: bytes = b"",
-    names: tuple = ("Kick",),
-    effects: dict | None = None,
-    track_event: bool = False,
+    version: str = "26.1.4.5589", playlist: bytes = b"", names: tuple = ("Kick",),
+    effects: dict | None = None, track_event: bool = False,
 ) -> bytes:
     """One pattern called "Drums", sampler channels, one arrangement and three mixer tracks.
 
@@ -68,25 +64,17 @@ def build(
     events = [
         (ev.VERSION, version.encode() + b"\0"),
         (ev.SHORT_172, b"\x01\x00\x00" if parts >= (25,) else b"\x01\x00\x00\xc0"),
-        (ev.TEMPO, struct.pack("<I", 120_000)),
-        (ev.TIMESIG_NUM, b"\x04"),
-        (ev.TIMESIG_DEN, b"\x04"),
-        (ev.SONG_MODE, b"\x01"),
-        (ev.CURRENT_PATTERN, u16(1)),
-        (ev.PATTERN_NEW, u16(1)),
-        (ev.NOTES, note(0, 48) + note(400, 0)),
-        (ev.PATTERN_NEW, u16(1)),
+        (ev.TEMPO, struct.pack("<I", 120_000)), (ev.TIMESIG_NUM, b"\x04"),
+        (ev.TIMESIG_DEN, b"\x04"), (ev.SONG_MODE, b"\x01"), (ev.CURRENT_PATTERN, u16(1)),
+        (ev.PATTERN_NEW, u16(1)), (ev.NOTES, note(0, 48) + note(400, 0)), (ev.PATTERN_NEW, u16(1)),
         (ev.PATTERN_NAME, text("Drums")),
     ]
     for index, name in enumerate(names):
         events += sampler_channel(index, name)
     events += [
-        (250, b"unknown event" * 20),
-        (ev.ARRANGEMENT_NEW, u16(0)),
-        (ev.ARRANGEMENT_NAME, text("Arrangement")),
-        (ev.PLAYLIST, playlist),
-        (ev.PLAYLIST_TRACK, bytes(70)),
-        (ev.CURRENT_ARRANGEMENT, u16(0)),
+        (250, b"unknown event" * 20), (ev.ARRANGEMENT_NEW, u16(0)),
+        (ev.ARRANGEMENT_NAME, text("Arrangement")), (ev.PLAYLIST, playlist),
+        (ev.PLAYLIST_TRACK, bytes(70)), (ev.CURRENT_ARRANGEMENT, u16(0)),
         *mixer_events(3, effects or {}, track_event),
     ]
     header = struct.pack("<hHH", 0, len(names), PPQ)

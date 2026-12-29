@@ -48,10 +48,7 @@ def note(midi: int = 60, time: float = 0, **extra) -> dict:
 def test_write_read_delete_notes(song):
     out = notes.fl_write_notes(1, [note(64, 1, velocity=1.0), note()], pattern=3)
     assert out == {"channel": 1, "pattern": 3, "notes_now": 2, "pattern_beats": 4}
-    assert notes.fl_get_notes(1, 3)["notes"] == [
-        [60, 0, 1],
-        [64, 1, 1, 1],
-    ]
+    assert notes.fl_get_notes(1, 3)["notes"] == [[60, 0, 1], [64, 1, 1, 1]]
     assert notes.fl_delete_notes(1, [{"midi": 64, "time": 1}], 3)["notes_now"] == 1
     assert notes.fl_write_notes(1, [], 3, replace=True)["notes_now"] == 0
     assert notes.fl_get_notes(0)["pattern"] == 1
@@ -71,11 +68,9 @@ def test_chords_and_humanize(song):
 @pytest.mark.parametrize(
     "call",
     [
-        lambda: notes.fl_write_notes(1, []),
-        lambda: notes.fl_write_notes(7, [note()]),
+        lambda: notes.fl_write_notes(1, []), lambda: notes.fl_write_notes(7, [note()]),
         lambda: notes.fl_write_notes(1, [note(), note(200)]),
-        lambda: notes.fl_delete_notes(1, [note()]),
-        lambda: notes.fl_humanize(1),
+        lambda: notes.fl_delete_notes(1, [note()]), lambda: notes.fl_humanize(1),
         lambda: notes.fl_write_chords(1, "H", [1]),
     ],
 )
@@ -144,14 +139,12 @@ def test_an_audio_file_becomes_a_channel_with_its_length(song, monkeypatch, tmp_
     [
         lambda: clips.fl_add_clips([]),
         lambda: clips.fl_add_clips([{"pattern": 7, "track": 1, "start_beat": 0}]),
-        lambda: clips.fl_edit_clips([{"clip": "9@0", "track": 1}]),
-        lambda: clips.fl_edit_clips([]),
+        lambda: clips.fl_edit_clips([{"clip": "9@0", "track": 1}]), lambda: clips.fl_edit_clips([]),
         lambda: clips.fl_set_automation(0, [{"beat": 0, "value": 0}]),
         lambda: clips.fl_add_automation("volume", [{"beat": 0, "value": 0}], 1),
         lambda: clips.fl_add_automation("volume", [{"beat": 0, "value": 0}], 1, channel=9),
         lambda: clips.fl_add_automation("volume", [{"beat": 0, "value": 0}], 501, channel=0),
-        lambda: clips.fl_delete(),
-        lambda: clips.fl_delete(channels=[0, 1]),
+        lambda: clips.fl_delete(), lambda: clips.fl_delete(channels=[0, 1]),
         lambda: clips.fl_delete(patterns=[1], channels=[9]),
         lambda: clips.fl_delete(effects=[{"track": 1, "slot": 5}]),
         lambda: clips.fl_set_arrangement(empty=True),
@@ -199,14 +192,10 @@ def test_control_ids(args, rec_id):
 @pytest.mark.parametrize(
     "args",
     [
-        ("volume", None, None, None, None, None),
-        ("volume", 0, 1, None, None, None),
-        ("stereo", 0, None, None, None, None),
-        ("pitch", None, 1, None, None, None),
-        ("plugin", None, 1, None, 0, None),
-        ("plugin", 0, None, None, None, None),
-        ("eq_gain", None, 1, None, None, 3),
-        ("volume", None, 127, None, None, None),
+        ("volume", None, None, None, None, None), ("volume", 0, 1, None, None, None),
+        ("stereo", 0, None, None, None, None), ("pitch", None, 1, None, None, None),
+        ("plugin", None, 1, None, 0, None), ("plugin", 0, None, None, None, None),
+        ("eq_gain", None, 1, None, None, 3), ("volume", None, 127, None, None, None),
     ],
 )
 def test_controls_that_do_not_exist_are_refused(args):
@@ -244,9 +233,7 @@ def test_set_sound_reports_the_envelopes_in_use(song):
 @pytest.mark.parametrize(
     "settings",
     [
-        {},
-        {"echo": 0.5, "nope": 1},
-        {"echo": 0.5, "envelopes": {"volume": {"attack_ms": -1}}},
+        {}, {"echo": 0.5, "nope": 1}, {"echo": 0.5, "envelopes": {"volume": {"attack_ms": -1}}},
         {"stretch_pitch_cents": 5000},
     ],
 )

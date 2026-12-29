@@ -6,13 +6,4 @@ from fl_mcp.audio.loops import loop
 from fl_mcp.audio.measure import analyze, difference, picture
 from fl_mcp.audio.packs import pack
 
-__all__ = [
-    "analyze",
-    "difference",
-    "export",
-    "loop",
-    "make_png",
-    "pack",
-    "picture",
-    "seconds",
-]
+__all__ = ["analyze", "difference", "export", "loop", "make_png", "pack", "picture", "seconds"]

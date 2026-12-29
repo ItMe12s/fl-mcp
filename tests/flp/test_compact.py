@@ -46,10 +46,8 @@ def test_generated_notes_round_trip(ppq, varied):
     made = []
     for _ in range(300):
         note = {
-            "midi": rng.randrange(132),
-            "time": rng.randrange(ppq * 64) / ppq,
-            "duration": rng.randrange(ppq * 4) / ppq,
-            "velocity": rng.randrange(129) / 128,
+            "midi": rng.randrange(132), "time": rng.randrange(ppq * 64) / ppq,
+            "duration": rng.randrange(ppq * 4) / ppq, "velocity": rng.randrange(129) / 128,
             "release": 0.0,
         }
         if varied and rng.random() < 0.3:

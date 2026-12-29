@@ -150,8 +150,7 @@ def fl_history(
             before = command("session.state")["undo"]
             command("session.undo", redo=action == "redo")
             after = wait_for(
-                lambda: command("session.state")["undo"],
-                lambda now, before=before: now != before,
+                lambda: command("session.state")["undo"], lambda now, before=before: now != before,
                 timeout=0.5,
             )
             if after == before:

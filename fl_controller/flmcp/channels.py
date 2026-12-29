@@ -91,18 +91,8 @@ def list_channels(channel=None):
 
 @handler("channels.set")
 def set_channel(
-    channel,
-    name=None,
-    color=None,
-    volume=None,
-    pan=None,
-    mute=None,
-    solo=None,
-    mixer_track=None,
-    pitch_cents=None,
-    pitch_range=None,
-    select=None,
-    show_editor=None,
+    channel, name=None, color=None, volume=None, pan=None, mute=None, solo=None, mixer_track=None,
+    pitch_cents=None, pitch_range=None, select=None, show_editor=None,
 ):
     # Refuse before the first change
     _check(channel)

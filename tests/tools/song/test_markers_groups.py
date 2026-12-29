@@ -18,8 +18,7 @@ def marker(beat: float, name: str, kind: int = 0, sig: tuple = (4, 4)) -> list:
     return [
         (ev.MARKER, struct.pack("<I", int(beat * PPQ) | kind << 24)),
         (33, bytes([sig[0]])), (34, bytes([sig[1]])),
-        (46, b"\0"), (45, b"\0"), (168, bytes(4)), (101, bytes(2)),
-        (ev.MARKER_NAME, text(name)),
+        (46, b"\0"), (45, b"\0"), (168, bytes(4)), (101, bytes(2)), (ev.MARKER_NAME, text(name)),
     ]
 
 
@@ -85,12 +84,9 @@ def test_a_marker_without_a_name_event_can_be_named():
 @pytest.mark.parametrize(
     ("edits", "signatures"),
     [
-        ([{"marker": 2}], []),
-        ([{"marker": 0, "delete": True}, {"marker": 0, "name": "x"}], []),
-        ([{"marker": 0, "numerator": 3}], []),
-        ([{"marker": 0, "beat": -1}], []),
-        ([{"marker": 1, "denominator": 3}], []),
-        ([{"marker": 1, "numerator": 0}], []),
+        ([{"marker": 2}], []), ([{"marker": 0, "delete": True}, {"marker": 0, "name": "x"}], []),
+        ([{"marker": 0, "numerator": 3}], []), ([{"marker": 0, "beat": -1}], []),
+        ([{"marker": 1, "denominator": 3}], []), ([{"marker": 1, "numerator": 0}], []),
         ([], [{"beat": 4, "numerator": 3, "denominator": 4}]),
         ([], [{"beat": 8, "numerator": 0, "denominator": 4}]),
     ],
@@ -141,8 +137,7 @@ def grouped_project() -> bytes:
         found.events[k] = (ev.CHANNEL_GROUP, struct.pack("<I", group))
     at = found.find(ev.PATTERN_NEW)
     found.events[at:at] = [
-        (ev.CHANNEL_GROUP_NAME, text("Audio")),
-        (ev.CHANNEL_GROUP_NAME, text("Drums")),
+        (ev.CHANNEL_GROUP_NAME, text("Audio")), (ev.CHANNEL_GROUP_NAME, text("Drums")),
         (ev.CHANNEL_FILTER, struct.pack("<i", 1)),
     ]
     k = found.find(ev.PLAYLIST_TRACK)
@@ -170,8 +165,7 @@ def test_channel_groups_are_filled_renamed_and_deleted():
     assert channels.groups(out) == {"Low": [0, 2], "Unsorted": [1]}
     assert shown(out) == -1  # the shown group is gone: all
     for call in (
-        lambda: channels.delete_group(out, "Unsorted"),
-        lambda: channels.delete_group(out, "nope"),
+        lambda: channels.delete_group(out, "Unsorted"), lambda: channels.delete_group(out, "nope"),
         lambda: channels.rename_group(out, "Low", "Unsorted"),
     ):
         with pytest.raises(FlpError):
@@ -226,14 +220,11 @@ def test_the_tools_edit_and_list(song):
 @pytest.mark.parametrize(
     "call",
     [
-        lambda: tools.fl_edit_markers(),
-        lambda: tools.fl_set_group(),
-        lambda: tools.fl_set_group("Drums"),
-        lambda: tools.fl_set_group(channels=[0]),
+        lambda: tools.fl_edit_markers(), lambda: tools.fl_set_group(),
+        lambda: tools.fl_set_group("Drums"), lambda: tools.fl_set_group(channels=[0]),
         lambda: tools.fl_set_group("Drums", channels=[0], delete=True),
         lambda: tools.fl_set_group("Drums", tracks=[2]),
-        lambda: tools.fl_set_group("Drums", channels=[9]),
-        lambda: clips.fl_delete(markers=[0]),
+        lambda: tools.fl_set_group("Drums", channels=[9]), lambda: clips.fl_delete(markers=[0]),
     ],
 )
 def test_bad_tool_requests_save_nothing(song, call):

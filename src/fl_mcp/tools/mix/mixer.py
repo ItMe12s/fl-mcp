@@ -85,20 +85,11 @@ def fl_get_mixer(track: int | None = None) -> dict:
 
 @tool
 def fl_set_mixer_track(
-    track: int,
-    name: str | None = None,
-    color: str | None = None,
-    volume: float | None = None,
-    volume_db: float | None = None,
-    pan: float | None = None,
-    mute: bool | None = None,
-    solo: bool | None = None,
-    armed: bool | None = None,
-    stereo_separation: float | None = None,
-    eq: list[Band] | None = None,
-    reverse_polarity: bool | None = None,
-    swap_channels: bool | None = None,
-    slots_enabled: bool | None = None,
+    track: int, name: str | None = None, color: str | None = None, volume: float | None = None,
+    volume_db: float | None = None, pan: float | None = None, mute: bool | None = None,
+    solo: bool | None = None, armed: bool | None = None, stereo_separation: float | None = None,
+    eq: list[Band] | None = None, reverse_polarity: bool | None = None,
+    swap_channels: bool | None = None, slots_enabled: bool | None = None,
     select: bool | None = None,
 ) -> dict:
     """Change a mixer track. Omitted fields stay. Returns what was set.
@@ -137,19 +128,10 @@ def fl_set_mixer_track(
         volume = _volume_from_db(volume_db)
 
     fields = {
-        "name": name,
-        "color": color,
-        "volume": volume,
-        "pan": pan,
-        "mute": mute,
-        "solo": solo,
-        "armed": armed,
-        "stereo_separation": stereo_separation,
-        "eq": eq or None,
-        "reverse_polarity": reverse_polarity,
-        "swap_channels": swap_channels,
-        "slots_enabled": slots_enabled,
-        "select": select,
+        "name": name, "color": color, "volume": volume, "pan": pan, "mute": mute, "solo": solo,
+        "armed": armed, "stereo_separation": stereo_separation, "eq": eq or None,
+        "reverse_polarity": reverse_polarity, "swap_channels": swap_channels,
+        "slots_enabled": slots_enabled, "select": select,
     }
     asked = {key: value for key, value in fields.items() if value is not None}
     if not asked:
@@ -197,9 +179,7 @@ def fl_get_peaks(track: int | None = None, seconds: float = 1.0) -> dict:
     return {
         "tracks": [
             {
-                "track": number,
-                "name": name,
-                "peak": round(peak, 4),
+                "track": number, "name": name, "peak": round(peak, 4),
                 "db": round(20 * math.log10(peak), 2) if peak > 0 else None,
                 **({"clipping": True} if peak > 1 else {}),
             }
@@ -211,10 +191,7 @@ def fl_get_peaks(track: int | None = None, seconds: float = 1.0) -> dict:
 
 @tool
 def fl_set_effect(
-    track: int,
-    slot: int,
-    mix: float | None = None,
-    enabled: bool | None = None,
+    track: int, slot: int, mix: float | None = None, enabled: bool | None = None,
     show_editor: bool | None = None,
 ) -> dict:
     """Change an effect slot: its Mix knob, its on/off switch or its plugin window.
@@ -231,12 +208,7 @@ def fl_set_effect(
     if mix is None and enabled is None and show_editor is None:
         raise ValueError("Nothing to set")
     command(
-        "mixer.set_slot",
-        track=track,
-        slot=slot,
-        mix=mix,
-        enabled=enabled,
-        show_editor=show_editor,
+        "mixer.set_slot", track=track, slot=slot, mix=mix, enabled=enabled, show_editor=show_editor
     )
 
     def read() -> dict:
@@ -265,11 +237,7 @@ def fl_set_effect(
 
 @tool
 def fl_route_track(
-    source: int,
-    target: int,
-    enabled: bool = True,
-    level: float | None = None,
-    only: bool = False,
+    source: int, target: int, enabled: bool = True, level: float | None = None, only: bool = False
 ) -> dict:
     """Send one mixer track to another, or remove that route.
 
@@ -286,9 +254,7 @@ def fl_route_track(
         raise ValueError("A mixer track cannot be routed to itself")
     if not enabled and (only or level is not None):
         raise ValueError("only and level need enabled=True")
-    command(
-        "mixer.route", source=source, target=target, enabled=enabled, level=level, only=only
-    )
+    command("mixer.route", source=source, target=target, enabled=enabled, level=level, only=only)
 
     def done(info: dict) -> bool:
         sends = {send["track"]: send["level"] for send in info["sends_to"]}

@@ -149,8 +149,7 @@ def test_another_server_is_kept_out(monkeypatch, tmp_path):
     monkeypatch.setattr(core, "LOCK_TIMEOUT", 0.1)
     # A second handle counts as another process
     with (
-        core._only_server(),
-        pytest.raises(RuntimeError, match="Another AI client"),
+        core._only_server(), pytest.raises(RuntimeError, match="Another AI client"),
         core._only_server(),
     ):
         pass

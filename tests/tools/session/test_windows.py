@@ -11,10 +11,8 @@ from fl_mcp.tools.session import transport, windows
 MAIN = Window(1, 10, app.MAIN_CLASS, "song.flp - FL Studio", True)
 MENU = Window(90, 10, ui.MENU_CLASS, "", True)
 CHILDREN = [
-    (20, "TPluginForm", "\ue123 Bass (Master)"),
-    (21, "TPluginForm", "Bass (Master)"),
-    (22, "TFXForm", ""),
-    (23, "TQuickBtn", "a button"),
+    (20, "TPluginForm", "\ue123 Bass (Master)"), (21, "TPluginForm", "Bass (Master)"),
+    (22, "TFXForm", ""), (23, "TQuickBtn", "a button"),
 ]
 BOXES = {1: (0, 0, 2000, 1000), 20: (100, 200, 1100, 700), 90: (300, 300, 500, 600)}
 

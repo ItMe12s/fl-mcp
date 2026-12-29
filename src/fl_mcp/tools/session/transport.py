@@ -28,11 +28,8 @@ def _signature(text: str) -> tuple[int, int]:
 @tool
 def fl_transport(
     action: Literal["play", "pause", "stop", "record"] | None = None,
-    mode: Literal["song", "pattern"] | None = None,
-    position_beats: float | None = None,
-    speed: float | None = None,
-    tempo: float | None = None,
-    time_signature: str | None = None,
+    mode: Literal["song", "pattern"] | None = None, position_beats: float | None = None,
+    speed: float | None = None, tempo: float | None = None, time_signature: str | None = None,
     metronome: bool | None = None,
 ) -> dict:
     """Read and control playback. Returns the state now; with no arguments only that.
@@ -57,13 +54,8 @@ def fl_transport(
     state = None
     if any(value is not None for value in (mode, speed, tempo, numerator, metronome)):
         command(
-            "transport.set",
-            mode=mode,
-            speed=speed,
-            tempo=tempo,
-            numerator=numerator,
-            denominator=denominator,
-            metronome=metronome,
+            "transport.set", mode=mode, speed=speed, tempo=tempo, numerator=numerator,
+            denominator=denominator, metronome=metronome,
         )
         state = wait_for(
             _state,

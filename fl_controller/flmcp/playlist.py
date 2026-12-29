@@ -16,11 +16,8 @@ def _check(track):
 
 def _track(i):
     return {
-        "track": i,
-        "name": playlist.getTrackName(i),
-        "color": hex_color(playlist.getTrackColor(i)),
-        "mute": bool(playlist.isTrackMuted(i)),
-        "solo": bool(playlist.isTrackSolo(i)),
+        "track": i, "name": playlist.getTrackName(i), "color": hex_color(playlist.getTrackColor(i)),
+        "mute": bool(playlist.isTrackMuted(i)), "solo": bool(playlist.isTrackSolo(i)),
     }
 
 

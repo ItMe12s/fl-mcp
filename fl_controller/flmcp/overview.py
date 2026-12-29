@@ -8,12 +8,8 @@ import ui
 from flmcp.registry import HANDLERS, handler
 
 AREAS = {
-    "transport": "transport.state",
-    "patterns": "patterns.list",
-    "channels": "channels.list",
-    "playlist": "playlist.tracks",
-    "markers": "playlist.markers",
-    "mixer": "mixer.tracks",
+    "transport": "transport.state", "patterns": "patterns.list", "channels": "channels.list",
+    "playlist": "playlist.tracks", "markers": "playlist.markers", "mixer": "mixer.tracks",
 }
 
 
