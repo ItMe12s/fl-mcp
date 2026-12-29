@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from itertools import accumulate
 from pathlib import Path
 
-from fl_mcp.audio.ffmpeg import _ffmpeg, probe
+from fl_mcp.audio.ffmpeg import _ffmpeg, _input, probe
 from fl_mcp.audio.samples import SILENCE_DB, _amplitude, _db
 
 BANDS = {
@@ -139,16 +139,17 @@ def analyze(path: str | Path) -> dict:
 
 def _analyze(path: str | Path, rate: int, channels: int, full: dict | None = None) -> dict:
     """analyze() of a probed file; full is its _meter(), if that has run already."""
-    source = ["-i", Path(path).resolve()]
+    source, data = _input(path)
     phone = "highpass=f=350,highpass=f=350,lowpass=f=12000,lowpass=f=12000,"
     narrow_meter = ["-map", "0:a:0", "-af", f"{phone}{WINDOW}ebur128@phone", "-f", "null", "-"]
     graph = f"[0:a:0]asplit[bands][raw];[bands]{_band_graph()};[raw]anull[pcm]"
     # Side by side in separate processes: one ffmpeg running several graphs at once is as fast,
     # but drops lines of its log
     with ThreadPoolExecutor() as pool:
-        metering = None if full else pool.submit(_meter, source)
-        narrowing = pool.submit(_ffmpeg, [*source, *narrow_meter])
-        done = _ffmpeg([*source, "-filter_complex", graph, "-map", "[pcm]", "-f", "f32le", "-"])
+        metering = None if full else pool.submit(_meter, source, data)
+        narrowing = pool.submit(_ffmpeg, [*source, *narrow_meter], data)
+        args = [*source, "-filter_complex", graph, "-map", "[pcm]", "-f", "f32le", "-"]
+        done = _ffmpeg(args, data)
     full = full or metering.result()
     log = done.stderr.decode("utf-8", "replace").replace("\r", "")
     samples = array("f", done.stdout)
@@ -245,6 +246,7 @@ def picture(path: str | Path, out_png: str | Path) -> Path:
         "[s]showspectrumpic=s=920x360:legend=1:fscale=log:drange=90,scale=1204:488,setpts=0[spectrum];"
         "[top][spectrum]vstack[out]"
     )
-    args = ["-v", "error", "-i", Path(path).resolve(), "-filter_complex", graph, "-map", "[out]"]
-    _ffmpeg([*args, "-frames:v", "1", "-update", "1", out])
+    source, data = _input(path)
+    args = ["-v", "error", *source, "-filter_complex", graph, "-map", "[out]"]
+    _ffmpeg([*args, "-frames:v", "1", "-update", "1", out], data)
     return out

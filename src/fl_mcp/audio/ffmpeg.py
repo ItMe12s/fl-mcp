@@ -1,6 +1,7 @@
 """Running ffmpeg and ffprobe, decoding and encoding."""
 
 import json
+import re
 import shutil
 import subprocess
 from array import array
@@ -29,6 +30,35 @@ def _run(program: str, args: list[str], data: bytes | None = None) -> subprocess
 
 def _ffmpeg(args: list, data: bytes | None = None) -> subprocess.CompletedProcess:
     return _run("ffmpeg", ["-hide_banner", "-nostats", "-y", *map(str, args)], data)
+
+
+def _wrapped_ogg(path: Path) -> bytes | None:
+    """The Ogg Vorbis stream of a WAV file that holds one, as most of FL's stock samples do.
+
+    ffmpeg has no decoder for the WAV around it, but reads the stream itself. Many of them start
+    a second, empty stream before the end, which stops ffmpeg: only the first one's pages count.
+    """
+    with path.open("rb") as file:
+        found = re.match(rb"RIFF.{4}WAVE.*?fmt .{4}[OP]g.*?data.{4}(?=OggS)", file.read(8192), re.S)
+        if not found:
+            return None
+        file.seek(found.end())
+        data = file.read()
+    pages, start = [], 0
+    while data[start : start + 4] == b"OggS":
+        body = start + 27 + data[start + 26]
+        end = body + sum(data[start + 27 : body])
+        if data[start + 14 : start + 18] == data[14:18]:  # the serial number
+            pages.append(data[start:end])
+        start = end
+    return b"".join(pages)
+
+
+def _input(path: str | Path) -> tuple[list, bytes | None]:
+    """ffmpeg's arguments to read a file, and what it needs on stdin for that."""
+    path = Path(path).resolve()
+    ogg = _wrapped_ogg(path)
+    return ["-i", "-" if ogg else path], ogg
 
 
 def make_png(pixels: bytes, width: int, height: int, filters: str) -> bytes:
@@ -70,7 +100,12 @@ def probe(path: str | Path) -> tuple[int, int, str]:
     if not found.get("streams"):
         raise ValueError(f"{path.name} holds no audio")
     stream = found["streams"][0]
-    return int(stream["sample_rate"]), int(stream["channels"]), found["format"].get("duration")
+    rate, length = int(stream["sample_rate"]), found["format"].get("duration")
+    if ogg := _wrapped_ogg(path):
+        # the WAV header's length can be half or many times the real one: the last Ogg page
+        # says how many frames there are
+        length = int.from_bytes(ogg[ogg.rfind(b"OggS") + 6 :][:8], "little") / rate
+    return rate, int(stream["channels"]), length
 
 
 def seconds(path: str | Path) -> float:
@@ -86,8 +121,9 @@ def _decode(path: str | Path, rate: int | None = None, channels: int | None = No
     # ffmpeg's own upmix of mono would drop it by 3 dB
     if channels != native_channels and native_channels == 1:
         filters.append("pan=stereo|c0=c0|c1=c0")
-    args = ["-v", "error", "-i", Path(path).resolve(), "-map", "0:a:0", "-af", ",".join(filters)]
-    raw = _ffmpeg([*args, "-ac", channels, "-f", "f32le", "-"]).stdout
+    source, data = _input(path)
+    args = ["-v", "error", *source, "-map", "0:a:0", "-af", ",".join(filters)]
+    raw = _ffmpeg([*args, "-ac", channels, "-f", "f32le", "-"], data).stdout
     if not raw:
         raise ValueError(f"{Path(path).name} holds no audio")
     return array("f", raw), rate, channels
