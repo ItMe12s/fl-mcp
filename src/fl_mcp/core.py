@@ -24,6 +24,7 @@ fl_overview, then call fl_changes once: later calls tell what is different since
 Positions and lengths are in beats (quarter notes) unless a field says seconds or steps.
 Channel, mixer track, slot and playlist track numbers are the ones FL's own tools report:
 channels from 0, mixer track 0 is the master, slots 0-9, patterns and playlist tracks from 1.
+Lists leave out what is at its default: pan 0, mixer volume 0 dB, not muted, no plugin and so on.
 
 Three kinds of tools:
 - Live tools change the running FL at once, and FL's undo covers most of them.
@@ -130,3 +131,9 @@ def check_range(name: str, value: float | None, low: float, high: float) -> None
     """Refuse a value outside low to high. None means it was not given."""
     if value is not None and not low <= value <= high:
         raise ValueError(f"{name} must be from {low:g} to {high:g}, not {value}")
+
+
+def brief(item: dict, defaults: dict) -> dict:
+    """The item without the fields that are at their default, which only cost the AI context."""
+    return {key: value for key, value in item.items()
+            if key not in defaults or value != defaults[key]}
