@@ -193,6 +193,7 @@ def test_set_everything_and_read_back(fl):
         {"pitch_range": 49},
         {"color": "red"},
         {"mixer_track": 10},
+        {"mixer_track": 9},  # the hidden "Current" track
         {"pitch_cents": 300},
         {},
     ],

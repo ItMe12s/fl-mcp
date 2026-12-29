@@ -7,7 +7,10 @@ import time
 from typing import NotRequired, TypedDict
 
 from fl_mcp.core import brief, check_range, strict, tool
+from fl_mcp.flp import mixer as flp_mixer
+from fl_mcp.live import app
 from fl_mcp.live.link import command, wait_for
+from fl_mcp.live.project import edit_open_project
 
 
 @strict
@@ -212,14 +215,38 @@ def fl_get_peaks(track: int | None = None, seconds: float = 1.0) -> dict:
 
 
 @tool
+def fl_add_mixer_tracks(count: int = 1) -> dict:
+    """Add empty mixer tracks behind the last one, routed to the master. Reloads the project.
+
+    Args:
+        count: How many. A project holds at most 500 beside the master.
+    """
+    check_range("count", count, 1, flp_mixer.MAX_INSERTS)
+    return {"tracks": edit_open_project(lambda p: flp_mixer.add_tracks(p, count))}
+
+
+def _set_sidechain(track: int, slot: int, source: int) -> None:
+    app.require_stopped()  # before the route, which would stay if the edit then failed
+    if source:
+        effects = command("mixer.effects", track=track)
+        if not any(e["slot"] == slot and e["name"] == "Fruity Limiter" for e in effects):
+            raise ValueError(f"No Fruity Limiter in slot {slot} of mixer track {track}")
+        sends = command("mixer.sends", track=source)["sends_to"]
+        if track not in [send["track"] for send in sends]:
+            fl_route_track(source, track, level=0)
+    edit_open_project(lambda p: flp_mixer.set_sidechain(p, track, slot, source))
+
+
+@tool
 def fl_set_effect(
     track: int,
     slot: int,
     mix: float | None = None,
     enabled: bool | None = None,
     show_editor: bool | None = None,
+    sidechain: int | None = None,
 ) -> dict:
-    """Change an effect slot: its Mix knob, its on/off switch or its plugin window.
+    """Change an effect slot: its Mix knob, on/off switch, sidechain or plugin window.
 
     Args:
         track: Mixer track, 0 = master.
@@ -227,11 +254,18 @@ def fl_set_effect(
         mix: The slot's dry/wet knob, 0 to 1. It scales the whole effect.
         enabled: False bypasses the effect.
         show_editor: Show or hide the plugin window.
+        sidechain: Mixer track whose signal drives this effect, as to duck a bass under a kick.
+            0 removes it, a route stays. Fruity Limiter only, which compresses by it only as its
+            Comp settings (threshold, ratio) say. A track not routed here yet is first routed at
+            level 0, so it is not heard here. Reloads the project.
     """
     check_range("slot", slot, 0, 9)
     check_range("mix", mix, 0, 1)
-    if mix is None and enabled is None and show_editor is None:
+    check_range("sidechain", sidechain, 0, flp_mixer.MAX_INSERTS)
+    if mix is None and enabled is None and show_editor is None and sidechain is None:
         raise ValueError("Nothing to set")
+    if sidechain is not None:  # first, as the reload would close the plugin window
+        _set_sidechain(track, slot, sidechain)
     command(
         "mixer.set_slot", track=track, slot=slot, mix=mix, enabled=enabled, show_editor=show_editor
     )
@@ -249,6 +283,8 @@ def fl_set_effect(
     if not done(effect):
         raise RuntimeError(f"FL Studio did not apply the change, the slot is now {effect}")
     result = {"track": track, "slot": slot, "name": effect["name"]}
+    if sidechain is not None:
+        result["sidechain"] = sidechain
     if mix is not None:
         result |= {"mix": effect["mix"], "mix_display": effect["mix_display"]}
     if enabled is not None:

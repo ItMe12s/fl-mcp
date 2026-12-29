@@ -184,7 +184,7 @@ def _rec_id(
         if control in _CHANNEL:
             return base + _CHANNEL[control]
         raise ValueError(f"A channel has {', '.join(_CHANNEL)} and plugin, not {control}")
-    base = _MIXER_BASE + (_need("mixer_track", mixer_track, 126) * 64 << 16)
+    base = _MIXER_BASE + (_need("mixer_track", mixer_track, 500) * 64 << 16)
     if control == "plugin":
         slot = _need("slot", slot, 9) << 16
         return base + slot + _PLUGIN + _need("param", param, 0x7FFF)
@@ -230,8 +230,9 @@ def fl_add_automation(
         control: What to move. pitch, cutoff and resonance are a channel's; stereo and eq_* a
             mixer track's; "plugin" is a parameter of either's plugin.
         points: In order of beat, each [beat, value, tension] or a dict: beat from the clip's
-            start, value 0-1 of the control's range (pan and pitch: 0.5 is center, mixer
-            volume: 0.8 is 0 dB), optional tension (-1 to 1) bends the line to the point.
+            start, value 0-1 of the control's range (pan: 0.5 is center; pitch: 0.5 +
+            semitones/96 at any pitch_range; mixer volume: 0.8 is 0 dB), optional
+            tension (-1 to 1) bends the line to the point.
         track: Playlist track, 1-500.
         channel: Channel index, or
         mixer_track: Mixer track (0 = master).

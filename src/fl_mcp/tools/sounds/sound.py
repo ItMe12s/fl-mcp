@@ -83,6 +83,8 @@ def fl_move_effect(
 ) -> dict:
     """Move or copy an effect with all its settings to another slot. Reloads the project.
 
+    A Fruity Limiter's sidechain is lost if its source is not routed to to_track.
+
     Args:
         track: Mixer track it is on (0 = master).
         slot: Its slot, 0-9.

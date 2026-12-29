@@ -3,11 +3,11 @@
 import channels
 import general
 import midi
-import mixer
 import patterns
 import plugins
 
 from flmcp.colors import hex_color, rgb
+from flmcp.mixer import check_track
 from flmcp.registry import handler
 
 TYPES = {
@@ -107,8 +107,8 @@ def set_channel(
     # Refuse before the first change
     _check(channel)
     color = None if color is None else rgb(color)
-    if mixer_track is not None and not 0 <= mixer_track < mixer.trackCount():
-        raise ValueError(f"Mixer track {mixer_track} does not exist")
+    if mixer_track is not None:
+        check_track(mixer_track)
     if pitch_cents is not None:
         limit = 100 * (pitch_range or channels.getChannelPitch(channel, 2, True))
         if abs(pitch_cents) > limit:

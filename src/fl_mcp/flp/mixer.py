@@ -1,5 +1,6 @@
-"""Effects in the mixer's slots."""
+"""The mixer: its tracks and the effects in their slots."""
 
+import contextlib
 import struct
 
 from fl_mcp.flp import events as ev
@@ -9,6 +10,9 @@ from fl_mcp.flp.project import FlpProject
 SETTING = struct.Struct("<IHHi")  # 0, control, address, value
 SLOT_DEFAULTS = {0x1F00: 1, 0x1F01: 12800}  # on, Mix at 100%
 PLUGIN_PARAMS = 0x8000
+MAX_INSERTS = 500
+# Fruity Limiter's state: its size and where the sidechain input is
+LIMITER_SIZE, SIDECHAIN_AT = 169, 164
 
 
 def _slot(project: FlpProject, track: int, slot: int) -> tuple[int, int]:
@@ -112,7 +116,73 @@ def copy_effect(
         for i, data in _effect(project, *source)
     ]
     project.events[begin:begin] = block
+    with contextlib.suppress(FlpError):  # no Fruity Limiter
+        # The number a limiter keeps means another track here, and none if that is not routed here
+        driver = sidechain(project, *source)
+        routed = driver in _routed_to(project, target[0])
+        set_sidechain(project, *target, driver if routed else 0)
     _knobs(project, source, target)
     if move:
         _links(project, source, target)
         remove_effect(project, *source)
+
+
+def add_tracks(project: FlpProject, count: int) -> list[int]:
+    """Add empty inserts behind the last one, routed to the master. Returns their numbers."""
+    if project.find(ev.TRACK_COUNT) is None:
+        raise FlpError("This project was saved by an FL Studio that has all its tracks already")
+    starts = [k for k, (event_id, _) in enumerate(project.events) if event_id == ev.MIXER_TRACK]
+    first = len(starts) - 1  # where the hidden "Current" track is now
+    if first + count - 1 > MAX_INSERTS:
+        raise FlpError(f"The mixer holds at most {MAX_INSERTS} inserts and has {first - 1}")
+    end = project.find(ev.TRACK_OUTPUT, starts[-2]) + 1
+    # FL fills in the rest, but without the route the first one would not reach the master
+    track = [
+        (ev.MIXER_TRACK, bytes.fromhex("000000004c00000000000000")),
+        *((ev.MIXER_SLOT, slot.to_bytes(2, "little")) for slot in range(10)),
+        (ev.TRACK_ROUTES, b"\1"),
+        (ev.TRACK_OUTPUT, b"\xff" * 4),
+    ]
+    project.events[end:end] = track * count
+    project.set_value(ev.TRACK_COUNT, len(starts) + count)
+    return [*range(first, first + count)]
+
+
+def _routed_to(project: FlpProject, target: int) -> list[int]:
+    """The tracks routed to `target`, in track order."""
+    track, found = -1, []
+    for event_id, payload in project.events:
+        if event_id == ev.MIXER_TRACK:
+            track += 1
+        elif event_id == ev.TRACK_ROUTES and payload[target : target + 1] == b"\1":
+            found.append(track)
+    return found
+
+
+def _limiter(project: FlpProject, track: int, slot: int) -> int:
+    """Index of the state of the Fruity Limiter in a slot."""
+    begin, end = _slot(project, track, slot)
+    k = project.find(ev.PLUGIN_STATE, begin, end)
+    name = project.decode(dict(project.events[begin:end]).get(ev.PLUGIN_ID, b""))
+    if name != "Fruity Limiter" or k is None or len(project.events[k][1]) != LIMITER_SIZE:
+        raise FlpError(f"Slot {slot} of mixer track {track} holds no Fruity Limiter as FL 26 has")
+    return k
+
+
+def sidechain(project: FlpProject, track: int, slot: int) -> int:
+    """The mixer track that drives the Fruity Limiter in a slot, 0 for none."""
+    state = project.events[_limiter(project, track, slot)][1]
+    # FL counts the place among the tracks routed to the limiter's track, from 1
+    place = number(state[SIDECHAIN_AT : SIDECHAIN_AT + 4])
+    return [0, *_routed_to(project, track)][place]
+
+
+def set_sidechain(project: FlpProject, track: int, slot: int, source: int) -> None:
+    """Drive the Fruity Limiter in a slot by a track that is routed to its track, 0 for none."""
+    k = _limiter(project, track, slot)
+    sources = [0, *_routed_to(project, track)]
+    if source not in sources:
+        raise FlpError(f"Mixer track {source} is not routed to track {track}")
+    state = bytearray(project.events[k][1])
+    state[SIDECHAIN_AT : SIDECHAIN_AT + 4] = struct.pack("<I", sources.index(source))
+    project.events[k] = (ev.PLUGIN_STATE, bytes(state))

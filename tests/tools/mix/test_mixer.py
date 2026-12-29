@@ -12,6 +12,7 @@ import transport
 import ui
 
 from fl_mcp.tools.mix import mixer as tools
+from tests.flp_builder import project
 
 DEFAULTS = {
     "volume": 0.8,
@@ -370,3 +371,56 @@ def test_bad_route(bridge, kwargs):
     with pytest.raises(ValueError):
         tools.fl_route_track(3, **kwargs)
     assert not bridge
+
+
+@pytest.fixture
+def saved(monkeypatch, fl):
+    """Track 2 feeds track 9, which has a limiter. Returns the sidechains set in the file."""
+    fl.slots[9, 0] = effect()
+    fl.routes[2, 9] = 0.8
+    found = []
+    monkeypatch.setattr(tools, "edit_open_project", lambda change: change(None))
+    monkeypatch.setattr(tools.flp_mixer, "set_sidechain", lambda *args: found.append(args[1:]))
+    monkeypatch.setattr(tools.app, "require_stopped", lambda: None)
+    return found
+
+
+def test_sidechain_routes_the_source_silently_first(fl, saved):
+    result = tools.fl_set_effect(9, 0, sidechain=4)
+    assert result == {"track": 9, "slot": 0, "name": "Fruity Limiter", "sidechain": 4}
+    assert fl.routes[4, 9] == 0 and fl.routes[4, 0] == 0.8
+    assert saved == [(9, 0, 4)]
+
+
+def test_sidechain_keeps_the_level_of_a_route_and_is_removed_with_0(fl, saved):
+    assert tools.fl_set_effect(9, 0, sidechain=2)["sidechain"] == 2
+    assert fl.routes[2, 9] == 0.8
+    assert tools.fl_set_effect(9, 0, sidechain=0)["sidechain"] == 0
+    assert fl.routes[2, 9] == 0.8
+
+
+def test_no_route_for_another_plugin_or_a_feedback(fl, saved, monkeypatch):
+    fl.slots[9, 1] = effect("Fruity Reeverb 2")
+    with pytest.raises(ValueError, match="No Fruity Limiter"):
+        tools.fl_set_effect(9, 1, sidechain=4)
+    assert (4, 9) not in fl.routes
+    for refused in ("setRouteTo", "setRouteToLevel"):
+        monkeypatch.setattr(mixer, refused, lambda *_: None)
+    with pytest.raises(RuntimeError, match="route"):
+        tools.fl_set_effect(9, 0, sidechain=4)
+    assert not saved
+
+
+@pytest.mark.parametrize("sidechain", [-1, 9, 501])
+def test_bad_sidechain(saved, sidechain):
+    with pytest.raises(ValueError):
+        tools.fl_set_effect(9, 0, sidechain=sidechain)
+    assert not saved
+
+
+def test_adds_tracks_to_the_project_file(monkeypatch):
+    found = project(tracks=4, routes={})
+    monkeypatch.setattr(tools, "edit_open_project", lambda change: change(found))
+    assert tools.fl_add_mixer_tracks(2) == {"tracks": [3, 4]}
+    with pytest.raises(ValueError):
+        tools.fl_add_mixer_tracks(0)

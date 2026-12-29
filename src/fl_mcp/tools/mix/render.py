@@ -140,7 +140,8 @@ def fl_render(
     """Render the saved project to files and measure them.
 
     FL cannot render from outside while it is open: close_fl closes it and opens the project
-    again afterwards.
+    again afterwards. A sidechained Fruity Limiter can ignore its source in the first 2 seconds of
+    a render: that is FL, not the project.
 
     Args:
         folder: Where to put the files (default: the project's folder). Nothing is overwritten.

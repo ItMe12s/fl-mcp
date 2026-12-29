@@ -661,6 +661,62 @@ def test_an_effect_keeps_its_knobs_and_automation_when_moved():
     assert links(found) == [targets[2]]
 
 
+def test_added_tracks_are_empty_and_come_before_the_hidden_one():
+    found = project(tracks=4, effects={(2, 0): "Reverb", (3, 1): "Delay"}, routes={2: [1], 3: []})
+    before = found.copy()
+    assert mixer.add_tracks(found, 2) == [3, 4]
+    found = reload(found)
+    assert found.value(ev.TRACK_COUNT) == 6
+    for track, was in ((2, 2), (5, 3)):
+        assert [i for i, _ in mixer._effect(found, track, was - 2)] == [
+            i for i, _ in mixer._effect(before, was, was - 2)
+        ]
+    assert mixer._routed_to(found, 0) == [0, 1, 3, 4]
+    for slot in range(10):
+        assert len(set(mixer._slot(found, 4, slot))) == 1
+
+
+@pytest.mark.parametrize(
+    ("options", "count", "message"),
+    [({}, 1, "all its tracks"), ({"tracks": 4, "routes": {}}, 499, "at most 500")],
+)
+def test_tracks_that_cannot_be_added(options, count, message):
+    with pytest.raises(FlpError, match=message):
+        mixer.add_tracks(project(**options), count)
+
+
+def test_sidechain_is_the_place_among_the_tracks_routed_there():
+    routes = {1: [5], 3: [0, 5], 4: [5]}
+    found = project(tracks=7, effects={(5, 0): "Fruity Limiter"}, routes=routes)
+    before = found.to_bytes()
+    assert mixer.sidechain(found, 5, 0) == 0
+    mixer.set_sidechain(found, 5, 0, 4)
+    assert payload(reload(found), ev.PLUGIN_STATE) == bytes(164) + b"\3" + bytes(4)
+    assert mixer.sidechain(found, 5, 0) == 4
+    with pytest.raises(FlpError, match="not routed"):
+        mixer.set_sidechain(found, 5, 0, 2)
+    mixer.set_sidechain(found, 5, 0, 0)
+    assert found.to_bytes() == before
+
+
+@pytest.mark.parametrize(("target", "driver"), [(4, 2), (5, 0)])
+def test_a_moved_limiter_keeps_its_sidechain_where_the_source_is_routed(target, driver):
+    routes = {1: [4, 5], 2: [3, 4]}
+    found = project(tracks=7, effects={(3, 0): "Fruity Limiter"}, routes=routes)
+    mixer.set_sidechain(found, 3, 0, 2)
+    mixer.copy_effect(found, (3, 0), (target, 1), move=True)
+    assert mixer.sidechain(reload(found), target, 1) == driver
+
+
+def test_only_a_known_limiter_takes_a_sidechain():
+    found = project(effects={(1, 0): "Reverb", (2, 0): "Fruity Limiter"})
+    k = [k for k, (i, _) in enumerate(found.events) if i == ev.PLUGIN_STATE][-1]
+    found.events[k] = (ev.PLUGIN_STATE, bytes(170))
+    for track, slot in ((1, 0), (1, 1), (2, 0)):
+        with pytest.raises(FlpError, match="no Fruity Limiter"):
+            mixer.set_sidechain(found, track, slot, 0)
+
+
 def test_a_misspelled_note_field_is_refused():
     with pytest.raises(FlpError, match="start"):
         notes.write(project(), 1, 0, [{"midi": 60, "start": 8, "duration": 1}])

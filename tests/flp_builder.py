@@ -35,13 +35,17 @@ def effect(name: str, track: int, slot: int) -> list:
         (ev.PLUGIN_ID, text(name)),
         (ev.PLUGIN_WRAPPER, struct.pack("<II", track, slot) + b"window"),
         (ev.CHANNEL_NAME, text(name)),
-        (ev.PLUGIN_STATE, b"state of " + name.encode()),
+        (ev.PLUGIN_STATE, bytes(169) if name == "Fruity Limiter" else b"state of " + name.encode()),
     ]
 
 
-def mixer_events(tracks: int, effects: dict, track_event: bool) -> list:
-    """`effects` is {(track, slot): name}. `track_event` adds what FL 26 puts before slot 0."""
-    events = []
+def mixer_events(tracks: int, effects: dict, track_event: bool, routes: dict | None) -> list:
+    """`effects` is {(track, slot): name}. `track_event` adds what FL 26 puts before slot 0.
+
+    With `routes`, {source: targets}, these are the mixer's tracks as FL 26 adds them, the
+    last one its hidden "Current".
+    """
+    events = [] if routes is None else [(ev.TRACK_COUNT, u16(tracks))]
     for track in range(tracks):
         events.append((ev.MIXER_TRACK, bytes(12)))
         if track_event:
@@ -50,6 +54,9 @@ def mixer_events(tracks: int, effects: dict, track_event: bool) -> list:
             if name := effects.get((track, slot)):
                 events += effect(name, track, slot)
             events.append((ev.MIXER_SLOT, u16(slot)))
+        if routes is not None:
+            on = bytes(target in routes.get(track, [0]) for target in range(tracks))
+            events += [(ev.TRACK_ROUTES, on), (ev.TRACK_OUTPUT, b"\xff" * 4)]
     return events
 
 
@@ -59,8 +66,10 @@ def build(
     names: tuple = ("Kick",),
     effects: dict | None = None,
     track_event: bool = False,
+    tracks: int = 3,
+    routes: dict | None = None,
 ) -> bytes:
-    """One pattern called "Drums", sampler channels, one arrangement and three mixer tracks.
+    """One pattern called "Drums", sampler channels, one arrangement and a mixer.
 
     The pattern holds a note of half a beat at 0 and a step at tick 400, both on channel 0.
     """
@@ -87,7 +96,7 @@ def build(
         (ev.PLAYLIST, playlist),
         (ev.PLAYLIST_TRACK, bytes(70)),
         (ev.CURRENT_ARRANGEMENT, u16(0)),
-        *mixer_events(3, effects or {}, track_event),
+        *mixer_events(tracks, effects or {}, track_event, routes),
     ]
     header = struct.pack("<hHH", 0, len(names), PPQ)
     return ev.to_file(events, parts, header)

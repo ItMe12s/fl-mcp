@@ -79,7 +79,7 @@ If something is not found, set `FL_MCP_MIDI_PORT` (part of the port's name), `FL
 | | `fl_history` | Undo, redo |
 | Transport | `fl_transport` | Playback |
 | | `fl_overview` | Whole project |
-| Sounds | `fl_find` | Search plugins, presets, samples |
+| Sounds | `fl_find` | Search plugins, presets (also FLEX's), samples |
 | | `fl_add_channel` | Add instrument or sample |
 | | `fl_replace_sound` | Swap sound, keep notes |
 | | `fl_get_sound` | Read envelopes, filter, etc. |
@@ -100,8 +100,9 @@ If something is not found, set `FL_MCP_MIDI_PORT` (part of the port's name), `FL
 | | `fl_export_midi` | Export MIDI |
 | Mixer | `fl_get_mixer` | Read tracks |
 | | `fl_set_mixer_track` | Edit track |
+| | `fl_add_mixer_tracks` | Add tracks |
 | | `fl_get_peaks` | Measure peaks |
-| | `fl_set_effect` | Effect mix, on/off, window |
+| | `fl_set_effect` | Effect mix, on/off, sidechain, window |
 | | `fl_move_effect` | Move or copy effect |
 | | `fl_route_track` | Route tracks |
 | Plugins | `fl_load_effect` | Add effect |
