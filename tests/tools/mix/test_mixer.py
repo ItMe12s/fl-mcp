@@ -159,8 +159,34 @@ def test_overview_lists_every_track_in_use_and_no_other(fl):
     fl.tracks[7]["name"] = "Insert vocals"
     used = tools.fl_get_mixer()["tracks"]
     assert [t["track"] for t in used] == [0, 2, 3, 4, 5, 6, 7]
-    assert used[1]["effects"] == [{"slot": 3, "name": "Fruity Limiter"}]
+    assert used[1]["effects"] == {"3": "Fruity Limiter"}
     assert used[2]["channels"] == [0, 1]
+
+
+def test_the_list_leaves_out_what_is_at_its_default(fl):
+    fl.channel_tracks = [1]
+    fl.tracks[2]["mute"] = 1
+    listed = tools.listed({"track": 1, "name": "Insert 1", "volume": 0.8, "volume_db": 0.0,
+                           "pan": 0.0, "mute": False, "solo": False, "effects": [],
+                           "channels": [0]})
+    assert listed == {"track": 1, "name": "Insert 1", "channels": [0]}
+    closed = tools.listed({"track": 2, "name": "x", "volume": 0.0, "volume_db": None})
+    assert closed == {"track": 2, "name": "x", "volume_db": None}
+    assert not {"volume", "color"} & set(tools.fl_get_mixer()["tracks"][1])
+
+
+def test_the_setter_returns_only_what_was_set(fl):
+    assert tools.fl_set_mixer_track(2, pan=-0.5) == {"track": 2, "name": "Insert 2", "pan": -0.5}
+    out = tools.fl_set_mixer_track(2, volume_db=0, eq=[{"band": 1, "gain_db": 9}])
+    assert set(out) == {"track", "name", "volume_db", "eq"}
+    assert [(b["band"], b["gain_db"], b["frequency_hz"]) for b in out["eq"]] == [(1, 9, 500)]
+
+
+def test_one_track_has_no_long_floats(fl):
+    fl.tracks[1]["sep"] = 0.123456789
+    fl.routes[1, 0] = 0.800000011920929
+    info = tools.fl_get_mixer(1)
+    assert info["stereo_separation"] == 0.1235 and info["sends_to"][0]["level"] == 0.8
 
 
 def test_one_track_in_full(fl):
@@ -258,14 +284,14 @@ def test_peaks_are_held(fl, monkeypatch):
     monkeypatch.setattr(mixer, "getTrackPeaks", lambda t, side: next(levels, 0.1) if side else 0)
     result = tools.fl_get_peaks(1, seconds=0.1)["tracks"]
     assert result == [
-        {"track": 1, "name": "Insert 1", "peak": 1.2, "db": pytest.approx(1.58, abs=0.01),
-         "clipping": True}
+        {"track": 1, "name": "Insert 1", "peak": 1.2, "db": 1.58, "clipping": True}
     ]
 
 
 def test_peaks_of_all_tracks_leave_out_silent_ones(fl):
     fl.tracks[3]["peaks"] = (0.25, 0.5)
     result = tools.fl_get_peaks(seconds=0.05)["tracks"]
+    assert not any("clipping" in t for t in result)
     assert [(t["track"], t["peak"], t["db"] is None) for t in result] == [
         (0, 0, True), (3, 0.5, False),
     ]
@@ -281,7 +307,7 @@ def test_sets_slot_mix_and_bypass(fl):
     fl.slots[1, 2] = effect()
     result = tools.fl_set_effect(1, 2, mix=0.25, enabled=False)
     assert result["mix"] == pytest.approx(0.25) and result["enabled"] is False
-    assert "editor_focused" not in result
+    assert set(result) == {"track", "slot", "name", "mix", "mix_display", "enabled"}
 
 
 def test_shows_and_hides_the_editor(fl):

@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from typing import TypedDict
 
-from fl_mcp.core import strict, tool
+from fl_mcp.core import brief, strict, tool
 from fl_mcp.live.library import resolve_effect
 from fl_mcp.live.link import command, wait_for
 
@@ -17,6 +17,10 @@ _TOLERANCE = 0.005
 class Parameter(TypedDict):
     parameter: int | str
     value: float
+
+
+def _compact(parameter: dict) -> dict:
+    return brief({**parameter, "value": round(parameter["value"], 4)}, {"value_text": ""})
 
 
 @tool
@@ -39,7 +43,7 @@ def fl_load_effect(track: int, name: str) -> dict:
     loaded = wait_for(new_effects, bool, timeout=10)
     if not loaded:
         raise RuntimeError(f"FL Studio did not load {path}")
-    return {"track": track, **loaded[0]}
+    return {"track": track, "slot": loaded[0]["slot"], "name": loaded[0]["name"]}
 
 
 @tool(reads=True)
@@ -60,9 +64,10 @@ def fl_get_plugin(target: str, query: str = "", limit: int = 64, start: int = 0)
     """
     if not 1 <= limit <= 128 or start < 0:
         raise ValueError("limit must be 1 to 128 and start at least 0")
-    return command(
+    found = command(
         "plugins.get", target=target, query=query, limit=limit, start=start, timeout=15
     )
+    return {**found, "parameters": [_compact(p) for p in found["parameters"]]}
 
 
 @tool
@@ -94,7 +99,10 @@ def fl_set_plugin(target: str, parameters: list[Parameter]) -> dict:
     )
     return {
         "target": target,
-        "parameters": [{**p, "verified": ok} for p, ok in zip(read, verified(read), strict=True)],
+        "parameters": [
+            _compact(p) if ok else {**_compact(p), "verified": False}
+            for p, ok in zip(read, verified(read), strict=True)
+        ],
     }
 
 

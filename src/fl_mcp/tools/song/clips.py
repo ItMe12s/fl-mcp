@@ -18,6 +18,7 @@ _EQ = {"eq_gain": 0x1FD0, "eq_frequency": 0x1FD8, "eq_bandwidth": 0x1FE0}
 _GLOBAL = {"tempo": 0x40000005, "master_volume": 0x40000000}
 _MIXER_BASE = 0x70000000
 _PLUGIN = 0x8000
+MOST_CLIPS = 500  # in one answer
 
 
 @strict
@@ -51,30 +52,58 @@ class Point(TypedDict):
 
 
 @tool(reads=True)
-def fl_get_clips(arrangement: int | None = None) -> dict:
-    """List the clips on the playlist, the patterns and the arrangements. Fails while there
-    are unsaved changes.
+def fl_get_clips(
+    arrangement: int | None = None,
+    track: int | None = None,
+    from_beat: float | None = None,
+    to_beat: float | None = None,
+) -> dict:
+    """List the playlist's clips, patterns and arrangements. Fails while there are unsaved
+    changes.
 
-    Also the time markers with their positions, the channel rack's groups, the channels
-    each layer channel plays, and the playlist tracks grouped with the track above.
+    Clips are name (track@beat): beats long. Also time markers, channel groups, layers'
+    channels and tracks grouped with the one above.
 
     Args:
         arrangement: Arrangement index (default: the current one).
+        track: Only its clips.
+        from_beat: Only clips after it.
+        to_beat: Only clips before it.
     """
     project = read_open_project()
-    return {
-        "arrangement": project.arrangement(arrangement),
-        "arrangements": playlist.arrangements(project),
-        "clips": playlist.read(project, arrangement),
-        "markers": flp_markers.read(project, arrangement),
+    index = project.arrangement(arrangement)
+    found = [
+        clip for clip in playlist.read(project, index)
+        if (track is None or clip["track"] == track)
+        and (from_beat is None or clip["start_beat"] + clip["length_beats"] > from_beat)
+        and (to_beat is None or clip["start_beat"] < to_beat)
+    ]
+    total = len(found)
+    rest_from = None
+    if total > MOST_CLIPS:  # cut between two beats, to skip nothing
+        found.sort(key=lambda clip: clip["start_beat"])
+        rest_from = found[MOST_CLIPS]["start_beat"]
+        if rest_from > found[0]["start_beat"]:
+            found = [clip for clip in found if clip["start_beat"] < rest_from]
+    out = {"arrangement": index, "clips": playlist.grouped(found)}
+    if len(found) < total:
+        out |= {"clips_total": total, "continue_from_beat": notes.short(rest_from)}
+    if (track, from_beat, to_beat) != (None, None, None):
+        return out
+    names = playlist.arrangements(project)
+    rest = {
+        "arrangements": names if len(names) > 1 else None,
+        "markers": flp_markers.read(project, index),
         "channel_groups": flp_channels.groups(project),
         "layers": flp_channels.layers(project),
-        "grouped_tracks": playlist.grouped_tracks(project, arrangement),
+        "grouped_tracks": playlist.grouped_tracks(project, index),
         "patterns": [
-            {"pattern": n, "name": name, "length_beats": notes.pattern_beats(project, n)}
+            {"pattern": n, "name": name,
+             "length_beats": notes.short(notes.pattern_beats(project, n))}
             for n, name in project.patterns().items()
         ],
     }
+    return out | {key: value for key, value in rest.items() if value}
 
 
 @tool
@@ -160,7 +189,7 @@ def _rec_id(control: str, channel: int | None, mixer_track: int | None, slot: in
 def fl_add_automation(
     control: Literal["volume", "pan", "pitch", "cutoff", "resonance", "stereo", "eq_gain",
                      "eq_frequency", "eq_bandwidth", "plugin", "tempo", "master_volume"],
-    points: list[Point],
+    points: list[Point | list],
     track: int,
     channel: int | None = None,
     mixer_track: int | None = None,
@@ -178,9 +207,9 @@ def fl_add_automation(
     Args:
         control: What to move. pitch, cutoff and resonance are a channel's; stereo and eq_* a
             mixer track's; "plugin" is a parameter of either's plugin.
-        points: In order of beat. Each has beat (from the clip's start), value 0-1 of the
-            control's range (pan and pitch: 0.5 is center, mixer volume: 0.8 is 0 dB)
-            and optional tension (-1 to 1), which bends the line leading to the point.
+        points: In order of beat, each [beat, value, tension] or a dict: beat from the clip's
+            start, value 0-1 of the control's range (pan and pitch: 0.5 is center, mixer
+            volume: 0.8 is 0 dB), optional tension (-1 to 1) bends the line to the point.
         track: Playlist track, 1-500.
         channel: Channel index, or
         mixer_track: Mixer track (0 = master).
@@ -192,6 +221,7 @@ def fl_add_automation(
         name: Name of the clip.
         arrangement: Arrangement index (default: the current one).
     """
+    points = [playlist.as_point(point) for point in points]
     target = _rec_id(control, channel, mixer_track, slot, param, eq_band)
     owner = "" if control in _GLOBAL else (
         f"Channel {channel} " if channel is not None else f"Mixer {mixer_track} "
@@ -210,7 +240,8 @@ def fl_add_automation(
 
 @tool(reads=True)
 def fl_get_automation(channel: int | None = None) -> dict:
-    """Read automation clips with their points. Fails while there are unsaved changes.
+    """Read automation clips, points as [beat, value, tension, shape]. Fails while there are
+    unsaved changes.
 
     Args:
         channel: Channel index of one automation clip (default: all).
@@ -223,7 +254,7 @@ def fl_get_automation(channel: int | None = None) -> dict:
     return {"automation": [
         {
             "channel": index,
-            "points": automation.points(project, index),
+            "points": playlist.point_rows(automation.points(project, index)),
             "name": known[index]["name"],
             "rec_event_ids": automation.targets(project, index),
         }
@@ -231,19 +262,20 @@ def fl_get_automation(channel: int | None = None) -> dict:
     ]}
 
 
-@tool(destroys=True)
-def fl_set_automation(channel: int, points: list[Point]) -> dict:
+@tool
+def fl_set_automation(channel: int, points: list[Point | list]) -> dict:
     """Replace the points of an automation clip. Reloads the project. The clip keeps its length.
 
     Args:
         channel: Channel index of the automation clip, see fl_get_automation.
-        points: As in fl_add_automation. A shape that fl_get_automation shows is the line's
-            type (hold, stairs and so on): pass it along to keep it.
+        points: As in fl_add_automation. A 4th item is the line's type (hold, stairs and so
+            on): pass it along to keep it.
     """
 
     def change(project: FlpProject) -> dict:
-        automation.set_points(project, channel, points)
-        return {"channel": channel, "points": automation.points(project, channel)}
+        automation.set_points(project, channel, [playlist.as_point(p) for p in points])
+        # FL needs a point at beat 0 and a second one, so there can be more than were sent
+        return {"channel": channel, "points": len(automation.points(project, channel))}
 
     return edit_open_project(change)
 
@@ -319,11 +351,11 @@ def fl_delete(
         for index in sorted(set(channels or []), reverse=True):
             gone += flp_channels.remove(project, index)
         left = {"markers": flp_markers.read(project, arrangement)} if markers else {}
-        return {
-            **left,
-            "clips_deleted": gone,
-            "channels": {index: c["name"] for index, c in project.channels().items()},
-            "patterns": project.patterns(),
-        }
+        left["clips_deleted"] = gone
+        if channels:  # their indexes moved
+            left["channels"] = {index: c["name"] for index, c in project.channels().items()}
+        if patterns:
+            left["patterns"] = project.patterns()
+        return left
 
     return edit_open_project(change)

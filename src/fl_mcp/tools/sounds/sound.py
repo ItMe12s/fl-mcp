@@ -30,7 +30,7 @@ def fl_get_sound(channel: int) -> dict:
 
 @tool
 def fl_set_sound(channel: int, settings: dict) -> dict:
-    """Shape a channel's sound. Reloads the project. Returns all settings now.
+    """Shape a channel's sound. Reloads the project. Returns those set.
 
     Envelopes and filter work on samplers, audio clips and FL's classic generators (3x Osc, Fruity
     DX10, Slicer, Granulizer); other plugins have their own in fl_set_plugin.
@@ -61,7 +61,17 @@ def fl_set_sound(channel: int, settings: dict) -> dict:
 
     def change(project: FlpProject) -> dict:
         sampler.write(project, channel, settings)
-        return _report(project, channel)
+        now = sampler.read(project, channel)
+        out = {"channel": channel}
+        out |= {name: now[name] for name in settings if name != "envelopes"}
+        for target, given in (settings.get("envelopes") or {}).items():
+            names = list(given)
+            # Setting anything but the LFO turns the envelope on
+            if "enabled" not in names and any(not n.startswith("lfo_") for n in names):
+                names.insert(0, "enabled")
+            envelope = now["envelopes"][target]
+            out.setdefault("envelopes", {})[target] = {n: envelope[n] for n in names}
+        return out
 
     return edit_open_project(change)
 
@@ -87,4 +97,6 @@ def fl_move_effect(
     edit_open_project(
         lambda p: mixer.copy_effect(p, (track, slot), (to_track, to_slot), move=not copy)
     )
-    return {"track": to_track, "effects": command("mixer.track", track=to_track)["effects"]}
+    effects = command("mixer.track", track=to_track)["effects"]
+    name = next((effect["name"] for effect in effects if effect["slot"] == to_slot), None)
+    return {"track": to_track, "slot": to_slot, "name": name}

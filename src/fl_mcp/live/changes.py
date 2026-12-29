@@ -70,7 +70,10 @@ def _read_file(name: str | None) -> tuple[Path | None, dict | None, str]:
 
 
 def file_part(flp: FlpProject) -> dict:
-    """Notes per pattern and channel, clips of all arrangements and automation points."""
+    """Notes per pattern and channel, clips of all arrangements and automation points.
+
+    All exact, to compare; answers are shortened only when they are made.
+    """
     known = flp.channels()
     used = sorted({
         (pattern, int.from_bytes(record[6:8], "little"))
@@ -90,7 +93,7 @@ def file_part(flp: FlpProject) -> dict:
         "channels": [{"index": index, **found} for index, found in known.items()],
         "patterns": flp.patterns(),
         "notes": {
-            (pattern, channel): flp_notes.brief(flp_notes.read(flp, pattern, channel))
+            (pattern, channel): flp_notes.read(flp, pattern, channel)
             for pattern, channel in used
             if channel in known and known[channel]["type"] not in silent
         },
@@ -248,7 +251,9 @@ def _notes(before: dict, after: dict, now: dict, channel: Callable) -> list[dict
             continue
         entry = {"pattern": pattern, **channel(number),
                  "added": len(added), "removed": len(removed)}
-        entry |= _area(added_notes=added[:NOTES_SHOWN], removed_notes=removed[:NOTES_SHOWN])
+        shown, shared = flp_notes.rows(added[:NOTES_SHOWN] + removed[:NOTES_SHOWN])
+        cut = len(added[:NOTES_SHOWN])
+        entry |= _area(all=shared, added_notes=shown[:cut], removed_notes=shown[cut:])
         out.append(entry)
     return out
 
@@ -268,9 +273,12 @@ def _clips(before: dict, after: dict, now: dict) -> dict:
         was = {"mute": False, "offset_beats": 0} | old[key]
         new = {"mute": False, "offset_beats": 0} | clip
         if fields := _fields(was, new, ("clip", "name")):  # a rename is the pattern's or channel's
+            for key in ("length_beats", "offset_beats"):
+                if key in fields:
+                    fields[key] = [flp_notes.short(value) for value in fields[key]]
             changed.append({"clip": clip["clip"], "name": clip["name"], **fields})
-    out = _area(added=added[:CLIPS_SHOWN], removed=removed[:CLIPS_SHOWN],
-                changed=changed[:CLIPS_SHOWN])
+    out = _area(added=playlist.grouped(added[:CLIPS_SHOWN]),
+                removed=playlist.grouped(removed[:CLIPS_SHOWN]), changed=changed[:CLIPS_SHOWN])
     for name, items in (("added", added), ("removed", removed), ("changed", changed)):
         if len(items) > CLIPS_SHOWN:
             out[f"more_{name}"] = len(items) - CLIPS_SHOWN
@@ -279,11 +287,15 @@ def _clips(before: dict, after: dict, now: dict) -> dict:
 
 def _automation(before: dict, after: dict, now: dict, channel: Callable) -> dict:
     old = {now[number]: points for number, points in before.items()}
+
+    def shown(points: list[dict]) -> list[list]:
+        return playlist.point_rows(points[:NOTES_SHOWN])
+
     return _area(
-        added=[{**channel(n), "points": p[:NOTES_SHOWN]} for n, p in after.items() if n not in old],
+        added=[{**channel(n), "points": shown(p)} for n, p in after.items() if n not in old],
         removed=[channel(n) for n in old if n not in after],
         changed=[
-            {**channel(n), "points": [old[n][:NOTES_SHOWN], p[:NOTES_SHOWN]]}
+            {**channel(n), "points": [shown(old[n]), shown(p)]}
             for n, p in after.items() if n in old and old[n] != p
         ],
     )

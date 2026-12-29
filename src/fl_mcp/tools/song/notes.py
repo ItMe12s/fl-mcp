@@ -1,5 +1,6 @@
 """Notes of any channel in any pattern."""
 
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable
 from typing import Literal
 
@@ -9,6 +10,8 @@ from fl_mcp.flp import events as ev
 from fl_mcp.flp import notes as flp_notes
 from fl_mcp.live.project import edit_open_project, read_open_project
 from fl_mcp.music import harmony, midi_file
+
+MOST_NOTES = 500  # in one answer
 
 
 def _change(
@@ -27,57 +30,90 @@ def _change(
     return edit_open_project(run)
 
 
-def _write(channel: int, pattern: int | None, notes: list[dict], replace: bool) -> dict:
-    return _change(channel, pattern, lambda p, n: flp_notes.write(p, n, channel, notes, replace))
+def _write(channel: int, pattern: int | None, notes: list, replace: bool,
+           shared: dict | None = None) -> dict:
+    return _change(
+        channel, pattern, lambda p, n: flp_notes.write(p, n, channel, notes, replace, shared)
+    )
 
 
 @tool(reads=True)
-def fl_get_notes(channel: int, pattern: int | None = None) -> dict:
-    """Read the notes of a channel in a pattern. Fails while there are unsaved changes.
+def fl_get_notes(
+    channel: int,
+    pattern: int | None = None,
+    from_beat: float | None = None,
+    to_beat: float | None = None,
+) -> dict:
+    """Read a channel's notes in a pattern. Fails while there are unsaved changes.
 
-    A duration of 0 is a step of the step sequencer. Properties at their default are left out.
+    Rows: [midi, beat, duration, velocity=0.8]. "all" is for every note. Duration 0: a step.
 
     Args:
         channel: Channel index.
         pattern: Pattern number (default: the current one).
+        from_beat: Only notes from this beat on.
+        to_beat: Only notes before this beat.
     """
     project = read_open_project()
     pattern = project.current_pattern if pattern is None else pattern
-    return {
+    notes = sorted(flp_notes.read(project, pattern, channel), key=lambda note: note["time"])
+    ticks = [project.ticks(note["time"]) for note in notes]
+    first = 0 if from_beat is None else bisect_left(ticks, project.ticks(from_beat, "from_beat"))
+    end = len(notes) if to_beat is None else bisect_left(ticks, project.ticks(to_beat, "to_beat"))
+    cut = end
+    if end - first > MOST_NOTES:
+        # Cut between two beats, so that reading on from there repeats and skips nothing
+        cut = bisect_left(ticks, ticks[first + MOST_NOTES])
+        if cut == first:  # more notes than that start together
+            cut = bisect_right(ticks, ticks[first])
+    shown, shared = flp_notes.rows(notes[first:cut])
+    out = {
         "channel": channel,
         "pattern": pattern,
         "pattern_beats": flp_notes.pattern_beats(project, pattern),
-        "notes": flp_notes.brief(flp_notes.read(project, pattern, channel)),
+        "notes": shown,
     }
+    if shared:
+        out["all"] = shared
+    if len(shown) < len(notes):
+        out["notes_total"] = len(notes)
+    if cut < end:
+        out["continue_from_beat"] = flp_notes.short(notes[cut]["time"])
+    return out
 
 
-@tool(destroys=True)
+@tool
 def fl_write_notes(
-    channel: int, notes: list[dict], pattern: int | None = None, replace: bool = False
+    channel: int,
+    notes: list[list | dict],
+    pattern: int | None = None,
+    replace: bool = False,
+    all: dict | None = None,
 ) -> dict:
     """Write notes into a channel. Send all of a channel's notes at once. Reloads the project.
 
     Args:
         channel: Channel index.
-        notes: Each {"midi": 0-131 (60 is middle C, shown as C5 in FL), "time": beat,
-            "duration": beats} and optionally "velocity" (0-1, default 0.8), "pan", "release",
-            "cutoff", "resonance" (0-1, default 0.5), "pitch_cents" (-1200 to 1200), "slide"
-            (bends sounding notes to its pitch), "color" (0-15).
+        notes: Each [midi 0-131 (60 is middle C, FL's C5), beat, beats long, velocity 0-1
+            (default 0.8)] or {"midi", "time", "duration"} plus any of "velocity", "pan",
+            "release", "cutoff", "resonance" (0-1, default 0.5), "pitch_cents" (-1200 to 1200),
+            "slide" (bends sounding notes to it), "color" (0-15).
         pattern: Pattern number, also a new one (default: the current one).
         replace: Remove the channel's notes and steps in this pattern first.
+        all: Properties for every note.
     """
     if not notes and not replace:
         raise ValueError("No notes given")
-    return _write(channel, pattern, notes, replace)
+    return _write(channel, pattern, notes, replace, all)
 
 
 @tool(destroys=True)
-def fl_delete_notes(channel: int, notes: list[dict], pattern: int | None = None) -> dict:
+def fl_delete_notes(channel: int, notes: list[list | dict], pattern: int | None = None) -> dict:
     """Delete single notes. Reloads the project.
 
     Args:
         channel: Channel index.
-        notes: Each {"midi": n, "time": beat} as fl_get_notes shows it.
+        notes: Each [midi, beat] or a note from fl_get_notes.
         pattern: Pattern number (default: the current one).
     """
 
@@ -88,7 +124,7 @@ def fl_delete_notes(channel: int, notes: list[dict], pattern: int | None = None)
     return _change(channel, pattern, change)
 
 
-@tool(destroys=True)
+@tool
 def fl_write_chords(
     channel: int,
     key: str,
@@ -152,7 +188,7 @@ def fl_humanize(
     return _change(channel, pattern, change)
 
 
-@tool(destroys=True)
+@tool
 def fl_import_midi(
     path: str, channels: dict[str, int] | None = None, pattern: int | None = None,
     replace: bool = False,

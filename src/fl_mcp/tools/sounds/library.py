@@ -11,6 +11,7 @@ from fl_mcp.flp import FlpProject, channels
 from fl_mcp.live import app, library
 from fl_mcp.live.link import command, wait_for
 from fl_mcp.live.project import edit_open_project
+from fl_mcp.tools.sounds.channels import listed
 
 LOAD_TIMEOUT = 30.0
 
@@ -23,12 +24,12 @@ def fl_find(
     limit: int = 25,
 ) -> dict:
     """Search what is installed: instruments, effects, their presets, audio samples.
+    Samples come as folder: file names; join both for the path.
 
     Args:
         kind: What to look for.
         query: Words that must all be in the name or its folder.
-        folder: For samples: search below this folder instead of FL's packs and the folders in
-            FL's browser.
+        folder: For samples: search here, not in FL's packs and browser folders.
         limit: Most results to return, 1 to 1000.
     """
     check_range("limit", limit, 1, 1000)
@@ -40,10 +41,26 @@ def fl_find(
         found = library.find_samples(query, folder)
     else:
         found = library.find_plugins(query, kind)
-    return {"found": len(found), "items": [
-        {"name": item.name, "folder": item.folder, "path": str(item.path)}
-        for item in found[:limit]
-    ]}
+    shown = found[:limit]
+    if kind == "sample":
+        folders: dict[str, list[str]] = {}
+        for item in shown:
+            folders.setdefault(item.path.parent.as_posix(), []).append(item.path.name)
+        return {"found": len(found), "folders": folders}
+    if kind in ("instrument", "effect"):  # a plugin's own name always means the plugin
+        return {"found": len(found), "items": [item.name for item in shown]}
+    return {"found": len(found), "items": _references(shown)}
+
+
+def _references(presets: list[library.Item]) -> list[str]:
+    """"folder/name", which loading takes; the path for a second preset of the same one."""
+    seen: set[str] = set()
+    found = []
+    for item in presets:
+        reference = f"{item.folder}/{item.name}"
+        found.append(str(item.path) if reference.lower() in seen else reference)
+        seen.add(reference.lower())
+    return found
 
 
 def _add(preset: Path) -> int:
@@ -130,7 +147,14 @@ def fl_add_channel(
         lambda c: (not name or c["name"] == name)
         and (mixer_track is None or c["mixer_track"] == mixer_track),
     )
+    made = {"index": index, **listed(made)}
     return made if layer is None else {**made, "layer": list(dict.fromkeys(layer))}
+
+
+def _replaced(channel: int) -> dict:
+    """What another sound can change of a channel."""
+    now = listed(_describe(channel))
+    return {"index": channel, **{key: now[key] for key in ("name", "type", "plugin") if key in now}}
 
 
 @tool(destroys=True)
@@ -153,11 +177,11 @@ def fl_replace_sound(
         raise ValueError("Give one of instrument, sample or layer")
     if layer is not None:
         edit_open_project(lambda p: channels.set_layer(p, channel, layer))
-        return {**_describe(channel), "layer": list(dict.fromkeys(layer))}
+        return {**_replaced(channel), "layer": list(dict.fromkeys(layer))}
     if sample is not None:
         path = str(_sample(sample))
         edit_open_project(lambda p: channels.set_sample(p, channel, path))
-        return _describe(channel)
+        return _replaced(channel)
     preset = library.resolve_instrument(instrument)
     # Refuse before anything is loaded
     if _describe(channel)["type"] in ("audio", "automation"):
@@ -170,4 +194,4 @@ def fl_replace_sound(
         channels.take_sound(project, channel, source)
 
     edit_open_project(change)
-    return _describe(channel - (source < channel))  # the added channel is gone again
+    return _replaced(channel - (source < channel))  # the added channel is gone again

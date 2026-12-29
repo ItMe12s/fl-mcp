@@ -873,3 +873,16 @@ def test_edits_fl_does_not_load_are_reported_even_if_a_tool_hides_it(fl, monkeyp
         with pytest.raises(RuntimeError):
             project.link.before_command()
     assert fl.path.read_bytes() == original
+
+
+def test_the_moment_without_a_file_while_fl_saves_is_no_error(fl, monkeypatch):
+    looks = iter([True, False])  # there before the save, gone right after it
+    stamp = project._stamp
+
+    def look(path):
+        if not next(looks, True):
+            raise FileNotFoundError(path)
+        return stamp(path)
+
+    monkeypatch.setattr(project, "_stamp", look)
+    assert project.save_project() == fl.path

@@ -145,14 +145,11 @@ def test_notes_clips_and_automation(fl):
     (entry,) = out["notes"]
     assert (entry["pattern"], entry["channel"], entry["name"]) == (1, 1, "Lead")
     assert (entry["added"], entry["removed"]) == (2, 0)
-    assert entry["added_notes"][0] == {"midi": 64, "time": 1, "duration": 1, "velocity": 0.7969}
-    assert out["clips"] == {"added": [{
-        "clip": "2@4", "track": 2, "start_beat": 4, "length_beats": 8, "kind": "pattern",
-        "pattern": 1, "name": "Drums",
-    }]}
+    assert entry["added_notes"] == [[64, 1, 1], [67, 1, 1]] and "all" not in entry
+    assert out["clips"] == {"added": [{"pattern": 1, "name": "Drums", "clips": {"2@4": 8}}]}
     (swept,) = out["automation"]["changed"]
     assert swept["channel"] == 2
-    assert [p["value"] for p in swept["points"][1]] == [1, 0]
+    assert swept["points"][1] == [[0, 1], [4, 0]]
 
     fl.edit(lambda p: playlist.edit(p, [{"clip": "2@4", "mute": True}]))
     assert changes.since_last_look()["clips"] == {
@@ -165,6 +162,13 @@ def test_long_note_lists_are_cut(fl):
     fl.edit(lambda p: notes.write(p, 1, 1, [a_note(40 + n) for n in range(20)]))
     (entry,) = changes.since_last_look()["notes"]
     assert entry["added"] == 20 and len(entry["added_notes"]) == 16
+
+
+def test_a_property_all_changed_notes_share_is_said_once(fl):
+    changes.since_last_look()
+    fl.edit(lambda p: notes.write(p, 1, 1, [a_note(64), a_note(67)], shared={"release": 0}))
+    (entry,) = changes.since_last_look()["notes"]
+    assert entry["all"] == {"release": 0.0} and entry["added_notes"] == [[64, 1, 1], [67, 1, 1]]
 
 
 def test_notes_follow_their_channel_when_one_before_it_goes(fl):

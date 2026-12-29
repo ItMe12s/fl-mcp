@@ -24,7 +24,7 @@ def fl_set_pattern(
     select: bool = True,
     copy_of: int | None = None,
 ) -> dict:
-    """Change a pattern, start a new one, or copy one. Returns its state now.
+    """Change a pattern, start a new one, or copy one. Returns what was set.
 
     Args:
         pattern: Pattern number from 1. Default: the next empty pattern.
@@ -65,4 +65,9 @@ def fl_set_pattern(
         raise RuntimeError(
             f"Pattern {index} is {info['length_steps']} steps long instead of {length_steps}"
         )
-    return info
+    result = {"index": index, "name": info["name"]}
+    asked = (("color", color), ("length_steps", length_steps))
+    result |= {key: info[key] for key, value in asked if value is not None}
+    if info["current"] != select:  # only news if it is not as asked
+        result["current"] = info["current"]
+    return result

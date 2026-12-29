@@ -145,6 +145,61 @@ def read(project: FlpProject, arrangement: int | None = None) -> list[dict]:
     return out
 
 
+def grouped(clips: list[dict]) -> list[dict]:
+    """Clips of read() by what they play, so that a name is said once. A clip's own name holds
+    its track and start; its value is its length, or what else it has besides."""
+    groups: dict[tuple, dict] = {}
+    for clip in clips:
+        source = "pattern" if clip["kind"] == "pattern" else "channel"
+        head = {key: clip[key] for key in ("arrangement", source) if key in clip}
+        if source == "channel":
+            head["kind"] = clip["kind"]
+        head["name"] = clip["name"]
+        group = groups.setdefault(tuple(head.items()), head | {"clips": {}})
+        length = notes.short(clip["length_beats"])
+        extra = {}
+        if clip.get("offset_beats"):
+            extra["offset_beats"] = notes.short(clip["offset_beats"])
+        if clip.get("mute"):
+            extra["mute"] = True
+        group["clips"][clip["clip"]] = {"length_beats": length, **extra} if extra else length
+    return list(groups.values())
+
+
+def _single(value: float) -> int | float:
+    """The fewest decimals that give the same 32 bit float, which tension is stored as."""
+    stored = struct.pack("<f", value)
+    return next((notes.short(value, d) for d in range(1, 10)
+                 if struct.pack("<f", round(value, d)) == stored), value)
+
+
+def point_rows(points: list[dict]) -> list[list]:
+    """Automation points as [beat, value], then tension and shape if they say something."""
+    out = []
+    for point in points:
+        # Beats without the noise of adding up distances, values without that of 32 bit floats
+        row = [notes.short(point["beat"], 9), notes.short(point["value"], 7)]
+        if point["tension"] or "shape" in point:
+            row.append(_single(point["tension"]))
+        if "shape" in point:
+            row.append(point["shape"])
+        out.append(row)
+    return out
+
+
+def as_point(point: dict | list) -> dict:
+    """A point given as a row or as a dict, as a dict."""
+    if isinstance(point, dict):
+        return point
+    if not (
+        isinstance(point, list | tuple)
+        and 2 <= len(point) <= 4
+        and all(isinstance(value, int | float) for value in point)
+    ):
+        raise FlpError(f"A point row is [beat, value, tension, shape] in numbers, got {point!r}")
+    return dict(zip(("beat", "value", "tension", "shape"), point, strict=False))
+
+
 def _track(track: int) -> int:
     if not isinstance(track, int) or not 1 <= track <= MAX_TRACK:
         raise FlpError(f"Track must be a whole number from 1 to {MAX_TRACK}, got {track!r}")

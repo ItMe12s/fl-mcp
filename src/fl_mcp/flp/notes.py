@@ -14,8 +14,34 @@ SLIDE = 8
 NOTE = struct.Struct("<IHHIHHBBBBBBBB")
 FIELDS = {"midi", "time", "duration", "velocity", "pan", "release", "cutoff", "resonance",
           "pitch_cents", "color", "slide", "group", "byte_17"}
+ROW = ("midi", "time", "duration", "velocity")
+DEFAULT_VELOCITY = round(0.8 * 128)  # as stored
 DEFAULTS = {"pan": 0.5, "release": 0.5, "cutoff": 0.502, "resonance": 0.502, "pitch_cents": 0,
             "color": 0, "slide": False, "group": 0, "byte_17": 0}
+
+
+def short(value: float, digits: int = 4) -> int | float:
+    """Rounded for an answer, whole numbers without ".0". 4 digits keep the tick up to PPQ 960."""
+    value = round(value, digits)
+    return int(value) if value == int(value) else value
+
+
+def as_note(note: dict | list, needed: int = 3) -> dict:
+    """A note given as a row [midi, time, duration, velocity] or as a dict, as a dict.
+
+    With `needed` 2 only midi and time count, so that a row that was read can name a note.
+    """
+    if isinstance(note, dict):
+        return note
+    used = note[:needed] if needed < 3 and isinstance(note, list | tuple) else note
+    if not (
+        isinstance(used, list | tuple)
+        and needed <= len(used) <= len(ROW)
+        and all(isinstance(value, int | float) and not isinstance(value, bool) for value in used)
+    ):
+        shape = "[midi, time]" if needed < 3 else "[midi, time, duration, velocity (optional)]"
+        raise FlpError(f"A note row is {shape} in numbers, got {note!r}")
+    return dict(zip(ROW, used, strict=False))
 
 
 def _knob(note: dict, field: str, default: float, full: int) -> int:
@@ -130,21 +156,22 @@ def _pack(project: FlpProject, note: dict, channel: int) -> bytes:
     )
 
 
-def write(project: FlpProject, pattern: int, channel: int, notes: list[dict],
-          replace: bool = False) -> None:
+def write(project: FlpProject, pattern: int, channel: int, notes: list[dict | list],
+          replace: bool = False, shared: dict | None = None) -> None:
     """Add notes to a channel in a pattern, or replace the ones it has there."""
     _check(project, pattern, channel)
-    made = [_pack(project, note, channel) for note in notes]
+    made = [_pack(project, {**(shared or {}), **as_note(note)}, channel) for note in notes]
     kept = _records(project, pattern)
     if replace:
         kept = [record for record in kept if number(record[6:8]) != channel]
     _store(project, pattern, kept + made)
 
 
-def delete(project: FlpProject, pattern: int, channel: int, notes: list[dict]) -> int:
+def delete(project: FlpProject, pattern: int, channel: int, notes: list[dict | list]) -> int:
     """Delete the notes matching midi and time. Returns how many there were."""
     _check(project, pattern, channel)
-    doomed = {(project.ticks(float(note["time"]), "Note time"), note["midi"]) for note in notes}
+    doomed = {(project.ticks(float(note["time"]), "Note time"), note["midi"])
+              for note in (as_note(note, 2) for note in notes)}
     records = _records(project, pattern)
     kept = [
         record for record in records
@@ -172,3 +199,35 @@ def brief(notes: list[dict]) -> list[dict]:
         {name: value for name, value in note.items() if DEFAULTS.get(name) != value}
         for note in notes
     ]
+
+
+def _velocity(value: float) -> int | float:
+    """The fewest decimals that are stored as the same 0-128."""
+    two = short(value, 2)
+    return two if round(two * 128) == round(value * 128) else short(value, 3)
+
+
+def rows(notes: list[dict]) -> tuple[list, dict]:
+    """The notes of read() as short as they can be written back, and what all of them share.
+
+    A note is a row [midi, time, duration, velocity], without the velocity at its default, or a
+    dict when it has a property that is neither at its default nor shared.
+    """
+    notes = brief(notes)
+    shared = {
+        key: value for key, value in (notes[0].items() if notes else ())
+        if key not in ROW and all(key in note and note[key] == value for note in notes)
+    }
+    out = []
+    for note in notes:
+        own = {key: value for key, value in note.items() if key not in shared}
+        own |= {"time": short(own["time"]), "duration": short(own["duration"])}
+        velocity = own["velocity"]
+        own["velocity"] = _velocity(velocity)
+        if set(own) != set(ROW):
+            out.append(own)
+        else:
+            out.append([own[key] for key in ROW])
+            if round(velocity * 128) == DEFAULT_VELOCITY:
+                out[-1].pop()
+    return out, shared

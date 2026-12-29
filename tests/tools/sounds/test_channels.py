@@ -133,15 +133,24 @@ def test_list_is_compact_and_one_is_full(fl):
         "index": 0,
         "name": "Kick",
         "type": "sampler",
-        "plugin": None,
-        "color": "#c8280a",
         "volume": 0.781,
-        "pan": 0,
         "mixer_track": 0,
     }
     assert (lead["type"], lead["plugin"]) == ("instrument", "Sytrus")
     one = fl_get_channels(0)
     assert one["mute"] is False and one["pitch_range"] == 2 and one["volume_db"] == -5.2
+    assert (one["color"], one["plugin"], one["pan"]) == ("#c8280a", None, 0)
+
+
+def test_a_plugin_named_like_its_channel_is_told_once(fl):
+    fl.ch[1]["name"] = "Sytrus"
+    assert "plugin" not in fl_get_channels()[1]
+    assert fl_get_channels(1)["plugin"] == "Sytrus"
+
+
+def test_the_setter_returns_only_what_was_set(fl):
+    assert fl_set_channel(1, pan=-1) == {"index": 1, "name": "Lead", "pan": -1}
+    assert fl_set_channel(1, show_editor=True) == {"index": 1, "name": "Lead"}
 
 
 def test_a_name_that_fails_reads_empty(fl, monkeypatch):
@@ -176,7 +185,7 @@ def test_set_everything_and_read_back(fl):
     assert (info["pitch_cents"], info["pitch_range"]) == (300, 4)
     assert "editor" in fl.writes
     off = fl_set_channel(1, mute=False, solo=False, select=False)
-    assert not (off["mute"] or off["solo"] or off["selected"])
+    assert (off["mute"], off["solo"], off["selected"]) == (False, False, False)
 
 
 @pytest.mark.parametrize(

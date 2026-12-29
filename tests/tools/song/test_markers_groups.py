@@ -205,17 +205,22 @@ def song(monkeypatch):
 def test_the_tools_edit_and_list(song):
     out = tools.fl_edit_markers(time_signatures=[{"beat": 4, "numerator": 3, "denominator": 4}])
     assert [m["name"] for m in out["markers"]] == ["3/4"]
-    tools.fl_edit_markers(edits=[{"marker": 0, "name": "waltz"}])
+    tools.fl_edit_markers(time_signatures=[{"beat": 8, "numerator": 4, "denominator": 4}])
+    out = tools.fl_edit_markers(edits=[{"marker": 0, "name": "waltz"}])
+    assert [m["name"] for m in out["markers"]] == ["waltz"]  # a rename: that one only
+    out = tools.fl_edit_markers(edits=[{"marker": 1, "delete": True}])
+    assert [m["name"] for m in out["markers"]] == ["waltz"]
     assert tools.fl_set_group(tracks=[2]) == {"grouped_tracks": [2]}
-    tools.fl_set_group("Drums", new_name="Perc")
-    tools.fl_set_group("Keys", channels=[0])
+    out = tools.fl_set_group("Drums", new_name="Perc")
+    assert out == {"channel_groups": {"Perc": [1, 2]}}
+    assert tools.fl_set_group("Keys", channels=[0]) == {"channel_groups": {"Keys": [0]}}
     listed = clips.fl_get_clips()
     assert [m["name"] for m in listed["markers"]] == ["waltz"]
     assert listed["channel_groups"] == {"Audio": [], "Perc": [1, 2], "Keys": [0]}
     assert listed["grouped_tracks"] == [2]
-    assert "Keys" not in tools.fl_set_group("Keys", delete=True)["channel_groups"]
+    assert tools.fl_set_group("Keys", delete=True) == {"channel_groups": {"Unsorted": [0]}}
     out = clips.fl_delete(markers=[0])
-    assert out["markers"] == [] and clips.fl_get_clips()["markers"] == []
+    assert out["markers"] == [] and "markers" not in clips.fl_get_clips()
 
 
 @pytest.mark.parametrize(

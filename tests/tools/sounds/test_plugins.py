@@ -99,7 +99,12 @@ def test_missing_display_text_is_empty(fl, monkeypatch):
         raise TypeError
 
     monkeypatch.setattr(plugins, "getParamValueString", fail)
-    assert tools.fl_get_plugin("channel:1", "drive")["parameters"][0]["value_text"] == ""
+    assert "value_text" not in tools.fl_get_plugin("channel:1", "drive")["parameters"][0]
+
+
+def test_values_are_rounded(fl):
+    fl.values[1, -1][0] = 0.800000011920929
+    assert tools.fl_get_plugin("channel:1", "drive")["parameters"][0]["value"] == 0.8
 
 
 @pytest.mark.parametrize(
@@ -122,8 +127,8 @@ def test_sets_by_name_or_index_in_one_instance_only(fl):
         "mixer:3:9", [{"parameter": "  DRIVE ", "value": 0.4}, {"parameter": 1, "value": 0.7}]
     )
     assert result["parameters"] == [
-        {"index": 0, "name": "Drive", "value": 0.4, "value_text": "40%", "verified": True},
-        {"index": 1, "name": "Mix", "value": 0.7, "value_text": "70%", "verified": True},
+        {"index": 0, "name": "Drive", "value": 0.4, "value_text": "40%"},
+        {"index": 1, "name": "Mix", "value": 0.7, "value_text": "70%"},
     ]
     assert fl.values[1, -1] == {0: 0.25, 1: 0.5}
 
@@ -177,7 +182,8 @@ def test_returns_what_the_plugin_kept_without_writing_again(fl, monkeypatch, sto
 
     monkeypatch.setattr(plugins, "setParamValue", round_off)
     [result] = tools.fl_set_plugin("channel:1", [{"parameter": 0, "value": 0.6}])["parameters"]
-    assert (result["value"], result["verified"], fl.writes) == (stored, verified, [0])
+    assert result["value"] == round(stored, 4) and fl.writes == [0]
+    assert result.get("verified", True) == verified
 
 
 @pytest.mark.parametrize("steps", [3, -2])
@@ -221,7 +227,7 @@ def rack(fl, monkeypatch):
 def test_loads_an_effect_that_shows_up_late(rack, monkeypatch):
     installed(monkeypatch, "Reverb Pro", "Reverb")
     result = tools.fl_load_effect(2, " reverb ")
-    assert (result["track"], result["slot"], result["name"]) == (2, 1, "Reverb")
+    assert result == {"track": 2, "slot": 1, "name": "Reverb"}
     [(reuse, filename, track, preset, guid)] = rack.launched
     assert (track, preset.endswith("test_plugins.py")) == (2, True)
 

@@ -159,10 +159,14 @@ def save_project(known: Path | None = None) -> Path:
     deadline = time.monotonic() + SAVE_TIMEOUT
     dialog_since = None
     last: dict[Path, tuple[int, int]] = {}
-    pause = POLL
     while time.monotonic() < deadline:
         dialog_since = _raise_if_dialog(dialog_since)
-        now = {path: _stamp(path) for path in before if path.is_file()}
+        now = {}
+        for path in before:
+            # FL (26.2.3) puts the finished file in the place of the old one, 10 ms after its
+            # answer. In between there is none
+            with contextlib.suppress(FileNotFoundError):
+                now[path] = _stamp(path)
         for path, stamp in now.items():
             # unchanged since the last look, so FL has finished writing
             if stamp[0] != before[path][0] and last.get(path) == stamp and not dialog_since:
@@ -170,12 +174,8 @@ def save_project(known: Path | None = None) -> Path:
                 if path in old:
                     make_backup(path, old[path], before[path][0])
                 return path
-        if now == before:
-            # FL 26 answers once the file is written, 7 MB too. If this one is still to write
-            # it, a short stop in between must not count as the end
-            pause = SETTLE
         last = now
-        time.sleep(pause)
+        time.sleep(POLL)
     listed = ", ".join(str(p) for p in before)
     raise RuntimeError(
         f"FL was told to save, but {listed} did not change, so it is not the open project's "

@@ -49,8 +49,8 @@ def test_write_read_delete_notes(song):
     out = notes.fl_write_notes(1, [note(64, 1, velocity=1.0), note()], pattern=3)
     assert out == {"channel": 1, "pattern": 3, "notes_now": 2, "pattern_beats": 4}
     assert notes.fl_get_notes(1, 3)["notes"] == [
-        {"midi": 60, "time": 0, "duration": 1, "velocity": 0.7969},
-        {"midi": 64, "time": 1, "duration": 1, "velocity": 1.0},
+        [60, 0, 1],
+        [64, 1, 1, 1],
     ]
     assert notes.fl_delete_notes(1, [{"midi": 64, "time": 1}], 3)["notes_now"] == 1
     assert notes.fl_write_notes(1, [], 3, replace=True)["notes_now"] == 0
@@ -65,7 +65,7 @@ def test_chords_and_humanize(song):
     notes.fl_humanize(1, velocity=0.2, timing=0.02, seed=1, pattern=2)
     after = notes.fl_get_notes(1, 2)["notes"]
     assert after != before
-    assert sorted(n["midi"] for n in after) == sorted(n["midi"] for n in before)
+    assert sorted(row[0] for row in after) == sorted(row[0] for row in before)
 
 
 @pytest.mark.parametrize(
@@ -122,12 +122,12 @@ def test_add_list_edit_split_and_delete_clips(song):
     assert clips.fl_add_clips([spec, spec]) == {"clips": ["2@4", "2@4#2"]}
     listed = clips.fl_get_clips()
     assert listed["patterns"] == [{"pattern": 1, "name": "Drums", "length_beats": 8}]
-    assert listed["arrangements"] == {0: "Arrangement"}
+    assert "arrangements" not in listed
     assert clips.fl_edit_clips([{"clip": "2@4#2", "start_beat": 16}]) == {"clips": ["2@16"]}
     assert clips.fl_split_clip("2@16", [20]) == {"clips": ["2@16", "2@20"]}
     out = clips.fl_delete(clips=["2@4", "2@20"])
-    assert out["clips_deleted"] == 2
-    assert [c["clip"] for c in clips.fl_get_clips()["clips"]] == ["2@16"]
+    assert out == {"clips_deleted": 2}
+    assert list(clips.fl_get_clips()["clips"][0]["clips"]) == ["2@16"]
 
 
 def test_an_audio_file_becomes_a_channel_with_its_length(song, monkeypatch, tmp_path):
@@ -136,7 +136,7 @@ def test_an_audio_file_becomes_a_channel_with_its_length(song, monkeypatch, tmp_
     wav.write_bytes(b"x")
     clips.fl_add_clips([{"audio_file": str(wav), "track": 1, "start_beat": 0}])
     only = clips.fl_get_clips()["clips"][0]
-    assert (only["kind"], only["name"], only["length_beats"]) == ("audio", "boom", 6)
+    assert (only["kind"], only["name"], only["clips"]) == ("audio", "boom", {"1@0": 6})
 
 
 @pytest.mark.parametrize(
@@ -170,10 +170,10 @@ def test_automation_is_added_changed_and_read(song):
     )
     assert made == {"channel": 2, "clip": "3@8"}
     out = clips.fl_set_automation(2, [{"beat": 0, "value": 0.5}])
-    assert [p["beat"] for p in out["points"]] == [0, 1]
+    assert out == {"channel": 2, "points": 2}
     [found] = clips.fl_get_automation()["automation"]
     assert (found["name"], found["rec_event_ids"]) == ("Channel 1 volume", [1 << 16])
-    assert clips.fl_get_clips()["clips"][0]["length_beats"] == 4
+    assert clips.fl_get_clips()["clips"][0]["clips"] == {"3@8": 4}
     with pytest.raises(FlpError, match="not an automation"):
         clips.fl_get_automation(0)
     clips.fl_delete(channels=[0])
@@ -234,11 +234,11 @@ def test_delete_takes_patterns_channels_and_effects(song):
 
 def test_set_sound_reports_the_envelopes_in_use(song):
     out = sound.fl_set_sound(1, {"envelopes": {"volume": {"attack_ms": 100}}, "echo": 0.5})
-    assert list(out["envelopes"]) == ["volume"]
-    assert out["echo"] == 0.5
+    assert out == {"channel": 1, "echo": 0.5,
+                   "envelopes": {"volume": {"enabled": True, "attack_ms": 100}}}
     out = sound.fl_set_sound(1, {"envelopes": {"pitch": {"lfo_cents": 100}}})
-    assert list(out["envelopes"]) == ["volume", "pitch"]
-    assert sound.fl_get_sound(1) == out
+    assert out == {"channel": 1, "envelopes": {"pitch": {"lfo_cents": 100}}}
+    assert list(sound.fl_get_sound(1)["envelopes"]) == ["volume", "pitch"]
 
 
 @pytest.mark.parametrize(
@@ -260,7 +260,7 @@ def test_a_bad_sound_setting_saves_nothing(song, settings):
 @pytest.mark.parametrize(("to_slot", "expected"), [(None, 0), (4, 4)])
 def test_move_effect(song, monkeypatch, to_slot, expected):
     monkeypatch.setattr(sound, "command", lambda action, track: {"effects": []})
-    assert sound.fl_move_effect(1, 0, 2, to_slot)["track"] == 2
+    assert sound.fl_move_effect(1, 0, 2, to_slot) == {"track": 2, "slot": expected, "name": None}
     with pytest.raises(FlpError, match="empty"):
         sound.fl_move_effect(1, 0, 0, expected)
 
@@ -318,7 +318,8 @@ def test_a_bad_new_channel_saves_nothing(song, rack, arguments):
 def test_replace_sound_with_a_sample_or_an_instrument(song, rack, monkeypatch, tmp_path):
     wav = tmp_path / "boom.wav"
     wav.write_bytes(b"x")
-    assert library.fl_replace_sound(1, sample=str(wav))["sample"] == str(wav.resolve())
+    assert library.fl_replace_sound(1, sample=str(wav))["index"] == 1
+    assert song.read().channels()[1]["sample"] == str(wav.resolve())
 
     def add(preset):
         return song.edit(lambda p: library.channels.clone(p, 0, "Loaded"))
@@ -330,6 +331,39 @@ def test_replace_sound_with_a_sample_or_an_instrument(song, rack, monkeypatch, t
     with pytest.raises(RuntimeError, match="does not exist"):
         library.fl_replace_sound(9, instrument="x")
     assert song.read().channel_count == 2
+
+
+def test_found_names_are_what_loading_takes(monkeypatch, tmp_path):
+    presets = tmp_path / "presets"
+    database = presets / "Plugin database" / "Installed" / "Generators" / "Fruity"
+    ours = presets / "Channel presets"
+    theirs = tmp_path / "patches" / "Channel presets"
+    for folder, names in ((database, ["Sytrus"]), (ours, ["Root"]),
+                          (ours / "Pads", ["Warm pad", "Sytrus"]), (theirs / "Pads", ["Warm pad"])):
+        folder.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            (folder / f"{name}.fst").write_bytes(b"x")
+    monkeypatch.setattr(library.library, "presets_dir", lambda: presets)
+    monkeypatch.setattr(library.library, "patches_dir", lambda: tmp_path / "patches")
+
+    assert library.fl_find("instrument")["items"] == ["Sytrus"]
+    found = library.fl_find("preset")["items"]
+    assert sorted(found)[-2:] == ["Pads/Sytrus", "Pads/Warm pad"] and "./Root" in found
+    paths = [library.library.resolve_instrument(name) for name in ["Sytrus", *found]]
+    assert len(set(paths)) == 5  # each its own file, the second "Pads/Warm pad" by its path
+
+
+def test_found_samples_come_by_folder(monkeypatch, tmp_path):
+    for name in ("Kicks/a.wav", "Kicks/b.wav", "Snares/c.wav"):
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_bytes(b"x")
+    out = library.fl_find("sample", folder=str(tmp_path))
+    assert out == {"found": 3, "folders": {
+        (tmp_path / "Kicks").as_posix(): ["a.wav", "b.wav"],
+        (tmp_path / "Snares").as_posix(): ["c.wav"],
+    }}
+    folder, names = next(iter(out["folders"].items()))
+    assert library._sample(f"{folder}/{names[0]}").is_file()
 
 
 def test_the_new_channel_is_found_once_it_stays(monkeypatch):

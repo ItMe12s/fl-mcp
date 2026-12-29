@@ -148,7 +148,10 @@ def test_overview_collects_every_area(fl, monkeypatch, bridge):
     overview = fl_overview()
     assert bridge == ["overview.all"]
     assert overview["mixer"] == [{"track": 0}]
-    assert overview["transport"]["tempo"] == 130
+    assert overview["transport"] == {
+        "tempo": 130, "beats_per_bar": 4, "mode": "pattern", "position_beats": 0,
+        "song_length_beats": 8, "playing": False, "recording": False,
+    }
     assert [p["index"] for p in overview["patterns"]] == [1]
     assert overview["channels"] == [] and overview["markers"] == []
     assert overview["playlist"]["tracks"] == []

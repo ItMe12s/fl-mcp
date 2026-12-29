@@ -113,6 +113,8 @@ def test_only_changed_tracks_are_listed(fl):
     found = fl_get_playlist()
     assert found["count"] == 5 and not found["unlisted_muted"]
     assert [t["track"] for t in found["tracks"]] == [2, 3, 4, 5]
+    assert set(found["tracks"][0]) == {"track", "name", "color"}
+    assert found["tracks"][2]["mute"] is True
 
 
 def test_a_solo_does_not_list_every_muted_track(fl):
@@ -128,7 +130,7 @@ def test_set_track_toggles_only_when_needed(fl):
     for _ in range(2):
         info = fl_set_playlist_track(2, name="Bass", color="#102030", mute=True, solo=True)
     assert info == {"track": 2, "name": "Bass", "color": "#102030", "mute": True, "solo": True}
-    assert not fl_set_playlist_track(2, mute=False)["mute"]
+    assert fl_set_playlist_track(2, mute=False) == {"track": 2, "name": "Bass", "mute": False}
 
 
 @pytest.mark.parametrize("track", [0, -1, 6])

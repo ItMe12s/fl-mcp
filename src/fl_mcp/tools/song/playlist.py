@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import NotRequired, TypedDict
 
-from fl_mcp.core import strict, tool
+from fl_mcp.core import brief, strict, tool
 from fl_mcp.flp import FlpProject, markers, playlist
 from fl_mcp.flp import channels as flp_channels
 from fl_mcp.live.link import command, wait_for
@@ -28,12 +28,17 @@ class TimeSignature(TypedDict):
     denominator: int
 
 
+def listed(track: dict) -> dict:
+    return brief(track, {"mute": False, "solo": False})
+
+
 @tool(reads=True)
 def fl_get_playlist() -> dict:
     """Time markers in order (FL does not tell their positions), the track count, and the tracks
     that were named, colored, muted or soloed. If unlisted_muted is true, the others are muted.
     The clips, and the markers' positions, are in fl_get_clips."""
-    return command("playlist.all")
+    found = command("playlist.all")
+    return {**found, "tracks": [listed(track) for track in found["tracks"]]}
 
 
 @tool
@@ -44,7 +49,7 @@ def fl_set_playlist_track(
     mute: bool | None = None,
     solo: bool | None = None,
 ) -> dict:
-    """Change a playlist track. Returns its state now.
+    """Change a playlist track. Returns what was set.
 
     Args:
         track: Track number from 1.
@@ -58,10 +63,12 @@ def fl_set_playlist_track(
         raise ValueError("Nothing to set")
     command("playlist.set", track=track, **changes)
     expected = {**changes, "name": name or None, "color": color and color.lower()}
-    return wait_for(
+    info = wait_for(
         lambda: command("playlist.tracks", track=track),
         lambda info: all(info[k] == v for k, v in expected.items() if v is not None),
     )
+    asked = {key: info[key] for key, value in changes.items() if value is not None}
+    return {"track": track, "name": info["name"], **asked}
 
 
 @tool(destroys=True)
@@ -85,7 +92,12 @@ def fl_edit_markers(
 
     def change(project: FlpProject) -> dict:
         markers.edit(project, edits or [], time_signatures or [], arrangement)
-        return {"markers": markers.read(project, arrangement)}
+        found = markers.read(project, arrangement)
+        # Moving, deleting and adding can renumber the markers: then all of them
+        if not time_signatures and not any("beat" in e or e.get("delete") for e in edits):
+            changed = {edit["marker"] for edit in edits}
+            found = [marker for marker in found if marker["marker"] in changed]
+        return {"markers": found}
 
     return edit_open_project(change)
 
@@ -128,11 +140,15 @@ def fl_set_group(
             return {"grouped_tracks": playlist.grouped_tracks(project, arrangement)}
         if channels:
             flp_channels.move_to_group(project, channels, name)
+            group = name
         elif delete:
             flp_channels.delete_group(project, name)
+            group = "Unsorted"  # where its channels went
         else:
             flp_channels.rename_group(project, name, new_name)
-        return {"channel_groups": flp_channels.groups(project)}
+            group = new_name
+        found = flp_channels.groups(project)
+        return {"channel_groups": {group: found.get(group, [])}}
 
     return edit_open_project(change)
 

@@ -59,20 +59,15 @@ def test_lists_used_and_current(fl):
 
 def test_no_number_takes_the_next_empty_pattern(fl):
     info = fl_set_pattern(name="Verse", color="#FF0000", length_steps=32)
-    assert info == {
-        "index": 2,
-        "name": "Verse",
-        "color": "#ff0000",
-        "length_steps": 32,
-        "current": True,
-    }
+    assert info == {"index": 2, "name": "Verse", "color": "#ff0000", "length_steps": 32}
 
 
 def test_without_select_the_current_pattern_stays(fl):
-    assert not fl_set_pattern(name="Verse", select=False)["current"]
-    assert not fl_set_pattern(5, name="Drop", select=False)["current"]
+    assert fl_set_pattern(name="Verse", select=False) == {"index": 2, "name": "Verse"}
+    assert fl_set_pattern(5, name="Drop", select=False) == {"index": 5, "name": "Drop"}
     assert fl["current"] == 1
-    assert fl_set_pattern(5)["current"]
+    assert fl_set_pattern(1, name="Drums", select=False)["current"]  # it stays the current one
+    assert fl_set_pattern(5) == {"index": 5, "name": "Drop"} and fl["current"] == 5
 
 
 @pytest.mark.parametrize("index", [0, -1, 9])

@@ -5,9 +5,12 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-from fl_mcp.core import check_range, tool
+from fl_mcp.core import brief, check_range, tool
 from fl_mcp.live import app
 from fl_mcp.live.link import command, wait_for
+from fl_mcp.tools.mix import mixer
+from fl_mcp.tools.song import playlist
+from fl_mcp.tools.sounds import channels
 
 
 def _state() -> dict:
@@ -98,4 +101,17 @@ def fl_transport(
 def fl_overview() -> dict:
     """The whole project: transport, patterns, channels, changed playlist tracks, markers and
     used mixer tracks."""
-    return command("overview.all", timeout=10)  # FL reads every channel and track for it
+    found = command("overview.all", timeout=10)  # FL reads every channel and track for it
+    state = found["transport"]
+    orient = ("tempo", "beats_per_bar", "mode", "position_beats", "song_length_beats",
+              "playing", "recording")
+    found["transport"] = {
+        key: round(state[key], 4) if isinstance(state[key], float) else state[key]
+        for key in orient
+    }
+    found["patterns"] = [brief(pattern, {"current": False}) for pattern in found["patterns"]]
+    found["channels"] = [channels.listed(channel) for channel in found["channels"]]
+    found["mixer"] = [mixer.listed(track) for track in found["mixer"]]
+    tracks = found["playlist"]["tracks"]
+    found["playlist"]["tracks"] = [playlist.listed(track) for track in tracks]
+    return found

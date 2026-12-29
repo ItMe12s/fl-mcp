@@ -38,7 +38,11 @@ keyboard. Python 3.12, FL Studio 2024 or later, checked with 26.2.3.
 - A new tool goes in the `tools/` module of its area (modules are found by themselves), a new
   handler in the `fl_controller/flmcp/` module of its area.
 - `@tool(reads=True)` for a tool that changes neither the project nor files, `@tool(destroys=True)`
-  for one that can lose something that was there. AI clients decide by these when to ask.
+  for one that is there to delete, discard or close, operates windows or can overwrite a file. AI
+  clients decide by these when to ask, and `fl_batch` does not run the second kind.
+- Every answer costs the AI context: lists leave out defaults (`core.brief`), a setter returns what
+  was set, notes and points are rows, a long list comes in parts. Say nothing twice.
+- `edit_open_project` inside `fl_batch` only collects edits; any `command` makes FL load them first.
 - Anything that reloads or closes the project goes through `project.edit_open_project` or calls
   `app.require_stopped`, so the composer is not cut off while listening.
 - A tool is a plain function with `@tool`, typed parameters and a Google style docstring: the

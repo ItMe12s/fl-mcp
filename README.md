@@ -8,7 +8,10 @@ mix, automate, render, and measure the result. FL can stay behind other windows 
 **Composing together:** the AI can see what you are on and what you changed, and it does not reload
 the project while the song plays. See [Working together](#working-together).
 
-- **65 tools**. Those that change something report what FL says afterwards.
+- **66 tools**. Those that change something report what FL says afterwards.
+- **Many edits in one go**: `fl_batch` runs up to 50 tools in one call and reloads the project once.
+- **Short answers**: tools leave out what is at its default and return only what they changed, so more
+  of the AI's context is left for your song.
 - **Works by ear**: renders the mix, stems or single patterns, then reports loudness, true peak,
   spectrum, phone speaker loudness and sync point.
 - **Reaches FL's windows**: sees and operates windows, menus and plugins, for what has no tool:
@@ -98,7 +101,7 @@ MIDI note, and reads its answer.
 
 The API cannot place clips, write notes into any channel, automate, edit envelopes or delete things.
 Those tools save the project, edit its file, keep a copy in a `Backup` folder next to it (the last 10)
-and reopen it. That takes about 2 seconds and clears FL's undo history; `fl_restore_backup` goes back
+and reopen it. That takes about a second and clears FL's undo history; `fl_restore_backup` goes back
 instead. Their descriptions say "Reloads the project".
 
 For the rest, `fl_look` returns a picture of one window, and `fl_click` and `fl_press` send clicks and
@@ -138,6 +141,7 @@ decide when to ask you.
 | `fl_new_project` | Create a project file and open it. Refuses while the open project has unsaved changes. |
 | `fl_save_project` | Save the open project. |
 | `fl_restore_backup` | List the open project's backups, or go back to one. Reloads the project. |
+| `fl_batch` | Run several tools in order, in one call. |
 | `fl_history` | Undo, redo, or save a named undo point before a series of live changes. |
 
 ### Finding and adding sounds
@@ -159,8 +163,8 @@ decide when to ask you.
 
 | Tool | What it does |
 |---|---|
-| `fl_get_channels` | Channel rack channels. volume 0-1, pan -1 to 1. The list leaves out flags that are off. |
-| `fl_set_channel` | Change a channel. Returns its state now. |
+| `fl_get_channels` | Channel rack channels. |
+| `fl_set_channel` | Change a channel. Returns what was set. |
 | `fl_play_note` | Play a note on a channel now. It is only recorded while FL records and plays. |
 | `fl_get_steps` | The current pattern's step sequencer row of a channel. |
 | `fl_set_steps` | Write a channel's step row in the current pattern, replacing it. |
@@ -170,13 +174,13 @@ decide when to ask you.
 
 | Tool | What it does |
 |---|---|
-| `fl_set_pattern` | Change a pattern, start a new one, or copy one. Returns its state now. |
+| `fl_set_pattern` | Change a pattern, start a new one, or copy one. Returns what was set. |
 
 ### Notes and MIDI
 
 | Tool | What it does |
 |---|---|
-| `fl_get_notes` | Read the notes of a channel in a pattern. Fails while there are unsaved changes. |
+| `fl_get_notes` | Read a channel's notes in a pattern. Fails while there are unsaved changes. |
 | `fl_write_notes` | Write notes into a channel. Send all of a channel's notes at once. Reloads the project. |
 | `fl_delete_notes` | Delete single notes. Reloads the project. |
 | `fl_write_chords` | Write a chord progression into a channel. Reloads the project. |
@@ -189,7 +193,7 @@ decide when to ask you.
 | Tool | What it does |
 |---|---|
 | `fl_get_sound` | Read a channel's envelopes and LFOs in use, filter, echo, arpeggiator and sample settings. |
-| `fl_set_sound` | Shape a channel's sound. Reloads the project. Returns all settings now. |
+| `fl_set_sound` | Shape a channel's sound. Reloads the project. Returns those set. |
 | `fl_move_effect` | Move or copy an effect with all its settings to another slot. Reloads the project. |
 
 ### Mixer
@@ -197,7 +201,7 @@ decide when to ask you.
 | Tool | What it does |
 |---|---|
 | `fl_get_mixer` | Get one mixer track in full, or an overview of every track in use. |
-| `fl_set_mixer_track` | Change a mixer track. Omitted fields stay as they are. |
+| `fl_set_mixer_track` | Change a mixer track. Omitted fields stay. Returns what was set. |
 | `fl_get_peaks` | Measure the peak level of mixer tracks while FL is playing. |
 | `fl_set_effect` | Change an effect slot: its Mix knob, its on/off switch or its plugin window. |
 | `fl_route_track` | Send one mixer track to another, or remove that route. |
@@ -216,12 +220,12 @@ decide when to ask you.
 
 | Tool | What it does |
 |---|---|
-| `fl_get_clips` | List the clips on the playlist, the patterns and the arrangements. |
+| `fl_get_clips` | List the playlist's clips, patterns and arrangements. Fails while there are unsaved changes. |
 | `fl_add_clips` | Place clips on the playlist, a whole song in one call. Reloads the project. |
 | `fl_edit_clips` | Move, resize, trim or mute clips. Reloads the project. Returns their names now. |
 | `fl_split_clip` | Cut a clip into parts, to rearrange, mute or delete some. Reloads the project. |
 | `fl_add_automation` | Automate a control of a channel, mixer track or plugin with a clip on the playlist. |
-| `fl_get_automation` | Read automation clips with their points. Fails while there are unsaved changes. |
+| `fl_get_automation` | Read automation clips, points as [beat, value, tension, shape]. Fails while there are unsaved changes. |
 | `fl_set_automation` | Replace the points of an automation clip. Reloads the project. The clip keeps its length. |
 | `fl_set_arrangement` | Switch to an arrangement, rename it, or make a new one. Reloads the project. |
 | `fl_delete` | Delete clips, patterns, channels, mixer effects and time markers. Reloads the project. |
@@ -231,7 +235,7 @@ decide when to ask you.
 | Tool | What it does |
 |---|---|
 | `fl_get_playlist` | Time markers in order (FL does not tell their positions), the track count, and the tracks that were named, colored, muted or soloed. |
-| `fl_set_playlist_track` | Change a playlist track. Returns its state now. |
+| `fl_set_playlist_track` | Change a playlist track. Returns what was set. |
 | `fl_edit_markers` | Rename, move or delete time markers, and add or change time signatures. |
 | `fl_set_group` | Group channels in the channel rack, or group playlist tracks. Reloads the project. |
 | `fl_add_markers` | Add time markers, for song sections or video cues. |

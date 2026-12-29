@@ -5,17 +5,28 @@ from __future__ import annotations
 import math
 import time
 
-from fl_mcp.core import check_range, tool
+from fl_mcp.core import brief, check_range, tool
 from fl_mcp.live.link import command, wait_for
+
+
+def listed(channel: dict) -> dict:
+    """A channel as lists show it: no color, nothing at its default, a plugin named once."""
+    item = brief(channel, {"plugin": None, "pan": 0})
+    item.pop("color", None)
+    if "plugin" in item and item["plugin"] == item.get("name"):
+        del item["plugin"]
+    return item
 
 
 @tool(reads=True)
 def fl_get_channels(channel: int | None = None) -> list | dict:
-    """Channel rack channels. volume 0-1, pan -1 to 1. The list leaves out flags that are off.
+    """Channel rack channels. volume 0-1, pan -1 to 1. An unlisted plugin is named like its channel.
 
     Args:
         channel: One channel in full. Default: all.
     """
+    if channel is None:
+        return [listed(found) for found in command("channels.list", channel=None)]
     return command("channels.list", channel=channel)
 
 
@@ -34,7 +45,7 @@ def fl_set_channel(
     select: bool | None = None,
     show_editor: bool | None = None,
 ) -> dict:
-    """Change a channel. Returns its state now.
+    """Change a channel. Returns what was set.
 
     Args:
         channel: Channel index.
@@ -88,7 +99,10 @@ def fl_set_channel(
             if value is not None
         )
 
-    return wait_for(lambda: command("channels.list", channel=channel), done)
+    info = wait_for(lambda: command("channels.list", channel=channel), done)
+    fields = ["selected" if key == "select" else key for key, value in changes.items()
+              if value is not None and key != "show_editor"]  # FL does not tell that one
+    return {"index": channel, "name": info["name"], **{key: info[key] for key in fields}}
 
 
 @tool
@@ -125,7 +139,7 @@ def fl_get_steps(channel: int) -> dict:
     return command("channels.steps", channel=channel)
 
 
-@tool(destroys=True)
+@tool
 def fl_set_steps(
     channel: int,
     steps: list[int | dict] | None = None,

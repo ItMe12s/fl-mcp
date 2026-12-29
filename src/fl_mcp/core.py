@@ -29,7 +29,7 @@ Lists leave out what is at its default: pan 0, mixer volume 0 dB, not muted, no 
 Three kinds of tools:
 - Live tools change the running FL at once, and FL's undo covers most of them.
 - Project file tools ("Reloads the project" in their text) save the project, edit the file,
-  keep a backup and reopen it, about 2 seconds. That clears FL's undo; fl_restore_backup goes
+  keep a backup and reopen it, about a second. That clears FL's undo; fl_restore_backup goes
   back instead. Send everything of one kind in one call, and several such calls in one fl_batch:
   they share one reload. They need a project that has a file:
   fl_new_project, fl_start with a path, or fl_save_project with a path. They wait while the song
@@ -107,7 +107,8 @@ def tool(fn: Callable | None = None, *, reads: bool = False, destroys: bool = Fa
     """Register a function as an MCP tool. What it raises becomes the tool's error message.
 
     AI clients use the labels to decide what to ask the user about: `reads` changes neither the
-    project nor files, `destroys` can lose something that was there.
+    project nor files, `destroys` is there to delete, discard or close, operates windows or can
+    overwrite a file. fl_batch does not run those.
     """
     if fn is None:
         return functools.partial(tool, reads=reads, destroys=destroys)
