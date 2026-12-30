@@ -289,7 +289,10 @@ def add(project: FlpProject, specs: list[dict], arrangement: int | None = None) 
                 spec.get("mute", False),
             )
             clip += extra
-            if offset:
+            # FL gives an untrimmed pattern or audio clip its source's whole length on loading.
+            # That of an existing audio channel is not known (inf), so its clips are all trimmed
+            cut = not _is_automation(item, known) and abs(full - part) * project.ppq >= 0.5
+            if offset or cut:
                 _trim(project, clip, offset, known)
             made.append(clip)
             start, offset = start + part, 0
@@ -306,12 +309,15 @@ def _names_of(project: FlpProject, arrangement: int, clips: list[bytearray]) -> 
     return [next(left[bytes(clip)]) for clip in clips]
 
 
+def _is_automation(item: int, known: dict[int, dict]) -> bool:
+    return known.get(item, {}).get("type") == ev.TYPE_AUTOMATION
+
+
 def _trim_unit(project: FlpProject, item: int, known: dict[int, dict]) -> float:
     """What a clip's start and end count per beat: ticks, for audio milliseconds, else beats."""
     if item > ev.PATTERN_ITEM:
         return project.ppq
-    is_automation = known.get(item, {}).get("type") == ev.TYPE_AUTOMATION
-    return 1 if is_automation else 60000 / project.tempo
+    return 1 if _is_automation(item, known) else 60000 / project.tempo
 
 
 def _trim(project: FlpProject, clip: bytearray, offset: float, known: dict[int, dict]) -> None:
@@ -369,6 +375,7 @@ def edit(project: FlpProject, edits: list[dict], arrangement: int | None = None)
         if change.get("mute") is not None:
             flags = number(clip[18:20]) & ~MUTED | (MUTED if change["mute"] else 0)
             struct.pack_into("<H", clip, 18, flags)
+        old_length = number(clip[8:12])
         if change.get("length_beats") is not None:
             struct.pack_into("<I", clip, 8, project.ticks(change["length_beats"], "Length", 1))
         if change.get("length_beats") is not None or change.get("offset_beats") is not None:
@@ -383,6 +390,13 @@ def edit(project: FlpProject, edits: list[dict], arrangement: int | None = None)
                         f"Clip {change['clip']} would be longer than its pattern of {full:g} "
                         "beats, which FL does not repeat in one clip. Add more clips"
                     )
+            if offset is None and not _is_automation(item, known):
+                # Untrimmed, FL would undo the new length (see add). An untrimmed audio clip
+                # was as long as its file
+                pattern = item > ev.PATTERN_ITEM
+                whole = project.ticks(full) if pattern else old_length
+                if number(clip[8:12]) != whole:
+                    offset = 0
             if offset is not None:
                 _trim(project, clip, offset, known)
     _store(project, arrangement, clips)

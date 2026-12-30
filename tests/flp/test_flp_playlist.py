@@ -119,7 +119,7 @@ def test_a_clip_longer_than_its_pattern_is_repeated():
     assert [(c["length_beats"], c.get("offset_beats")) for c in playlist.read(found)] == [
         (6, 2),
         (8, None),
-        (4, None),
+        (4, 0),  # cut off, so trimmed
     ]
     with pytest.raises(FlpError, match="below"):
         playlist.add(found, [clip(2, 0, offset_beats=8)])
@@ -160,7 +160,7 @@ def test_edit_moves_resizes_and_unmutes():
     assert [c["start_beat"] for c in playlist.read(found)] == [8, 16.5]  # stored in order
     moved = playlist.read(reload(found))[1]
     assert (moved["track"], moved["length_beats"], moved["mute"]) == (500, 2, False)
-    assert "offset_beats" not in moved
+    assert moved["offset_beats"] == 0  # trimmed, or FL would stretch it back
 
 
 def test_a_trim_keeps_its_end_in_step_with_the_length():
@@ -289,6 +289,74 @@ def test_split_audio_parts_join_seamlessly():
     found = audio_project()
     playlist.split(found, "1@0", [2])
     assert trims(found) == [(0, 1000), (1000, 2000)]
+
+
+# FL gives an untrimmed clip its source's whole length when it loads the project
+
+UNTRIMMED_PATTERN = (0xFFFFFFFF, 0xFFFFFFFF)
+UNTRIMMED_CHANNEL = (-1.0, -1.0)
+
+
+def pattern_trims(found: FlpProject) -> list[tuple]:
+    return [struct.unpack_from("<II", record, 24) for record in records(found)]
+
+
+@pytest.mark.parametrize(
+    ("length", "trim"), [(4, (0, 4 * PPQ)), (8, UNTRIMMED_PATTERN), (None, UNTRIMMED_PATTERN)]
+)
+def test_only_a_shortened_pattern_clip_is_added_trimmed(length, trim):
+    found = project()  # the pattern is 8 beats long
+    playlist.add(found, [clip(1, 0, length_beats=length)])
+    assert pattern_trims(found) == [trim]
+
+
+def test_the_cut_off_last_repeat_is_added_trimmed():
+    found = project()
+    playlist.add(found, [clip(1, 0, length_beats=20)])
+    assert pattern_trims(found) == [UNTRIMMED_PATTERN, UNTRIMMED_PATTERN, (0, 4 * PPQ)]
+
+
+@pytest.mark.parametrize(
+    ("length", "trim"),
+    [(3, (0, 1500)), (5, (0, 2500)), (4, UNTRIMMED_CHANNEL), (None, UNTRIMMED_CHANNEL)],
+)
+def test_an_audio_file_clip_of_another_length_is_added_trimmed(length, trim):
+    found = project()
+    spec = {"audio_file": "C:/s/loop.wav", "seconds": 2.0, "track": 1, "start_beat": 0}
+    playlist.add(found, [spec | {"length_beats": length}])
+    assert trims(found) == [trim]
+
+
+def test_a_clip_of_an_existing_audio_channel_is_added_trimmed():
+    found = audio_project()  # the channel's whole length is not known from the project
+    playlist.add(found, [{"channel": 1, "track": 2, "start_beat": 8, "length_beats": 4}])
+    assert trims(found) == [UNTRIMMED_CHANNEL, (0, 2000)]
+
+
+def test_a_shortened_automation_clip_stays_untrimmed():
+    found, made = automated()
+    playlist.add(found, [{"channel": made, "track": 2, "start_beat": 0, "length_beats": 2}])
+    assert trims(found) == [UNTRIMMED_CHANNEL]
+    playlist.edit(found, [{"clip": "2@0", "length_beats": 1}])
+    assert trims(found) == [UNTRIMMED_CHANNEL]
+
+
+def test_an_edit_trims_a_pattern_clip_only_when_it_gets_shorter():
+    found = project()
+    playlist.add(found, [clip(1, 0)])
+    playlist.edit(found, [{"clip": "1@0", "length_beats": 8}])
+    assert pattern_trims(found) == [UNTRIMMED_PATTERN]
+    playlist.edit(found, [{"clip": "1@0", "length_beats": 4}])
+    assert pattern_trims(found) == [(0, 4 * PPQ)]
+
+
+@pytest.mark.parametrize(
+    ("length", "trim"), [(4, UNTRIMMED_CHANNEL), (3, (0, 1500)), (5, (0, 2500))]
+)
+def test_an_edit_trims_an_audio_clip_only_when_its_length_changes(length, trim):
+    found = audio_project()
+    playlist.edit(found, [{"clip": "1@0", "length_beats": length}])
+    assert trims(found) == [trim]
 
 
 @needs_fl
