@@ -3,6 +3,7 @@
 import re
 import tempfile
 import time
+from functools import partial
 from pathlib import Path
 from typing import Literal
 
@@ -106,6 +107,10 @@ def _describe(channel: int) -> dict:
     return command("channels.list", channel=channel)
 
 
+def _preset(target: str) -> str:
+    return command("plugins.preset", target=target)["preset"]
+
+
 def _load(found: Path) -> int:
     """Add a channel for a resolved instrument. A FLEX preset has no file FL could load, so
     plain FLEX is added and told the preset's name."""
@@ -116,8 +121,13 @@ def _load(found: Path) -> int:
     edit_open_project(lambda p: channels.set_flex_preset(p, index, found.parent.stem, found.name))
     # From the name FLEX loads the sound but keeps its filter, delay and reverb knobs as they
     # were. Stepping to a preset sets those too
-    for steps in (1, -1):
-        now = fl_step_preset(f"channel:{index}", steps)["preset"]
+    target = f"channel:{index}"
+    fl_step_preset(target, 1)
+    # A preset with large samples loads for longer than a step waits. Stepping back before the
+    # next preset is there gets lost, and FLEX ends up on that next one
+    wait_for(partial(_preset, target), lambda name: name != found.name, timeout=LOAD_TIMEOUT)
+    fl_step_preset(target, -1)
+    now = wait_for(partial(_preset, target), found.name.__eq__, timeout=LOAD_TIMEOUT)
     if now != found.name:
         raise RuntimeError(f"FLEX loaded {now!r} instead of {found.name!r} on channel {index}")
     command("channels.set", channel=index, name=found.name)  # as a loaded .fst does

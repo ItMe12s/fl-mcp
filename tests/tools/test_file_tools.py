@@ -369,11 +369,20 @@ def test_a_flex_preset_is_named_in_the_new_channels_state(
     monkeypatch.setattr(library.app, "require_stopped", lambda: None)
     stepped = []
 
+    # FLEX still shows the old name for two reads after a step, and a step meanwhile is lost
+    names = ["Violins Sustain"]
+
     def step(target, steps):
+        assert len(names) == 1, "stepped while FLEX still loads"
         stepped.append(steps)
-        return {"preset": "Violins Sustain" if sum(stepped) == 0 else "Another"}
+        names[1:] = [names[0], "Violins Sustain" if sum(stepped) == 0 else "Another"]
+
+    def read_until(read, done, timeout=1.0):
+        return next(name for name in iter(read, None) if done(name))
 
     monkeypatch.setattr(library, "fl_step_preset", step)
+    monkeypatch.setattr(library, "wait_for", read_until)
+    monkeypatch.setattr(library, "_preset", lambda _: names.pop(0) if names[1:] else names[0])
     if replace:
         channel = library.fl_replace_sound(1, instrument="x")["index"]
     else:
